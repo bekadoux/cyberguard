@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { expect, it, vi } from 'vitest';
 import { ApiError } from '../../shared/api/client';
 import { AuthContext } from '../auth/auth-context';
@@ -37,7 +38,9 @@ async function setup(
   await store.refresh();
   render(
     <AuthContext.Provider value={store}>
-      <AdminPage />
+      <MemoryRouter initialEntries={['/admin']}>
+        <AdminPage />
+      </MemoryRouter>
     </AuthContext.Provider>,
   );
   const select = await screen.findByRole('combobox', { name: 'Role for case-owner' });
@@ -47,6 +50,25 @@ async function setup(
 it('keeps the demo control hidden when disabled', async () => {
   await setup();
   expect(screen.queryByRole('heading', { name: 'Demo data' })).toBeNull();
+});
+
+it('filters loaded accounts by username, role and blocked status', async () => {
+  const analyst: ManagedUser = {
+    id: 'blocked-id',
+    username: 'blocked-analyst',
+    role: 'analyst',
+    is_blocked: true,
+  };
+  const { user, users } = await setup(null, [account, analyst, currentAdmin]);
+  await user.selectOptions(screen.getByLabelText('Role filter'), 'analyst');
+  expect(screen.getByText('blocked-analyst')).toBeVisible();
+  expect(screen.queryByText('case-owner')).not.toBeInTheDocument();
+  await user.selectOptions(screen.getByLabelText('Account status'), 'active');
+  expect(screen.getByText('No loaded users match these filters.')).toBeVisible();
+  await user.selectOptions(screen.getByLabelText('Account status'), 'blocked');
+  await user.type(screen.getByRole('searchbox'), 'BLOCKED');
+  expect(screen.getByText('blocked-analyst')).toBeVisible();
+  expect(users).toHaveBeenCalledTimes(1);
 });
 
 it('does not submit on cancel and explains why ineligible accounts prevent seeding', async () => {

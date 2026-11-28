@@ -79,7 +79,7 @@ test('gates administration by role and keeps the expanded mobile navigation reac
   await identity(page, { ...analyst, role: 'admin' });
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/admin');
-  await expect(page.getByRole('heading', { name: 'Users & audit' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Users & Access' })).toBeVisible();
   await expect
     .poll(() => [...reads].sort())
     .toEqual([
@@ -93,6 +93,11 @@ test('gates administration by role and keeps the expanded mobile navigation reac
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
+  await page.getByRole('link', { name: 'Audit Log' }).click();
+  await expect(page.getByRole('heading', { name: 'Audit Log' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Manage users' })).toBeHidden();
+  await page.getByRole('link', { name: 'Users & Access' }).click();
+  await expect(page.getByRole('heading', { name: 'Manage users' })).toBeVisible();
 });
 
 test('adds a full and a partial demo batch and stays exhausted after reload', async ({
