@@ -9,6 +9,21 @@
   padding: 14px 18px;
   border-bottom: 1px solid var(--border-subtle);
 }
+.incident-filter-controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.incident-filters .incident-filter-toggle {
+  display: none;
+}
+.incident-filter-count {
+  padding: 2px 6px;
+  border-radius: var(--radius);
+  background: var(--accent-subtle);
+  color: var(--accent);
+}
 .filter-label {
   display: flex;
   align-items: center;
@@ -581,24 +596,40 @@
 }
 @container (max-width: 680px) {
   .incident-filters {
-    padding: 18px;
-    gap: 14px;
+    padding: 10px 12px;
+    gap: 10px;
   }
   .filter-label {
-    width: 100%;
-    padding: 0;
+    display: none;
+  }
+  .incident-filters .incident-filter-toggle {
+    display: inline-flex;
+  }
+  .incident-filter-toggle[aria-expanded='true'] svg:last-child {
+    transform: rotate(180deg);
+  }
+  .incident-filter-controls {
+    display: grid;
+    flex-basis: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .incident-filter-controls:not([data-expanded='true']) {
+    display: none;
+  }
+  .incident-filter-controls > .button {
+    grid-column: 1 / -1;
+    justify-self: start;
   }
   .incident-filter {
-    flex: 1;
-    min-width: 180px;
+    min-width: 0;
   }
   .incident-filters select {
     max-width: none;
     width: 100%;
+    min-width: 0;
+    padding-inline: 8px;
     font-size: 16px;
-  }
-  .incident-filters .refresh-incidents {
-    margin-left: 0;
   }
   .incident-table thead {
     position: absolute;

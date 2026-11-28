@@ -1,12 +1,13 @@
 import {
   AlertCircle,
+  ChevronDown,
   ClipboardList,
   LoaderCircle,
   Plus,
   RefreshCw,
   SlidersHorizontal,
 } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/use-auth';
 import { IncidentStatusBadge } from './IncidentStatusBadge';
@@ -24,11 +25,13 @@ import './incidents.css';
 export function IncidentListPage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const filters = readFilters(params);
   const list = useIncidentList(filters);
   const professional = user?.role === 'analyst' || user?.role === 'admin';
   const title = professional ? 'Analyst queue' : 'My incidents';
-  const filtered = !!(filters?.status || filters?.category);
+  const activeFilterCount = Number(!!filters?.status) + Number(!!filters?.category);
+  const filtered = activeFilterCount > 0;
   useEffect(() => {
     document.title = `${title} · CyberGuard`;
   }, [title]);
@@ -63,41 +66,65 @@ export function IncidentListPage() {
             <SlidersHorizontal size={16} aria-hidden="true" />
             Filters
           </span>
-          <div className="incident-filter">
-            <label htmlFor="filter-status">Status</label>
-            <select
-              id="filter-status"
-              value={filters?.status ?? ''}
-              onChange={(event) => filter('status', event.target.value)}
-            >
-              <option value="">All statuses</option>
-              {Object.entries(statusLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
+          <button
+            type="button"
+            className="button button-secondary incident-filter-toggle"
+            aria-expanded={filtersOpen}
+            aria-controls="incident-filter-controls"
+            onClick={() => setFiltersOpen(!filtersOpen)}
+          >
+            <SlidersHorizontal size={16} aria-hidden="true" />
+            Filters
+            {filtered && (
+              <span className="incident-filter-count">{activeFilterCount}</span>
+            )}
+            <ChevronDown size={14} aria-hidden="true" />
+          </button>
+          <div
+            id="incident-filter-controls"
+            className="incident-filter-controls"
+            data-expanded={filtersOpen}
+          >
+            <div className="incident-filter">
+              <label htmlFor="filter-status">Status</label>
+              <select
+                id="filter-status"
+                value={filters?.status ?? ''}
+                onChange={(event) => filter('status', event.target.value)}
+              >
+                <option value="">All statuses</option>
+                {Object.entries(statusLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="incident-filter">
+              <label htmlFor="filter-category">Category</label>
+              <select
+                id="filter-category"
+                value={filters?.category ?? ''}
+                onChange={(event) => filter('category', event.target.value)}
+              >
+                <option value="">All categories</option>
+                {Object.entries(categoryLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {(filtered || !filters) && (
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => setParams({})}
+              >
+                Clear filters
+              </button>
+            )}
           </div>
-          <div className="incident-filter">
-            <label htmlFor="filter-category">Category</label>
-            <select
-              id="filter-category"
-              value={filters?.category ?? ''}
-              onChange={(event) => filter('category', event.target.value)}
-            >
-              <option value="">All categories</option>
-              {Object.entries(categoryLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
-          {(filtered || !filters) && (
-            <button className="button button-secondary" onClick={() => setParams({})}>
-              Clear filters
-            </button>
-          )}
           <button
             type="button"
             className="button button-secondary refresh-incidents"

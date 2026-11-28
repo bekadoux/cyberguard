@@ -215,6 +215,32 @@ test('uses opaque cursors and restarts traversal when filters change', async ({
   await expect(page).toHaveURL('/incidents');
 });
 
+test('keeps mobile filters collapsed and shows when a filter is applied', async ({
+  page,
+}) => {
+  await page.route('**/api/incidents?*', (route) =>
+    route.fulfill({ json: { incidents: [first], next_cursor: null } }),
+  );
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/incidents');
+  const disclosure = page.getByRole('button', { name: /^Filters(?: 1)?$/ });
+  const status = page.getByLabel('Status', { exact: true });
+  await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+  await expect(status).toBeHidden();
+  await expect(page.getByRole('link', { name: first.title })).toBeInViewport();
+  await disclosure.press('Enter');
+  await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+  await status.selectOption('submitted');
+  await expect(page).toHaveURL('/incidents?status=submitted');
+  await disclosure.click();
+  await expect(disclosure).toHaveAccessibleName('Filters 1');
+  await expect(status).toBeHidden();
+  await page.reload();
+  await expect(disclosure).toHaveAccessibleName('Filters 1');
+  await disclosure.click();
+  await expect(status).toHaveValue('submitted');
+});
+
 test('ignores an obsolete filter response and clears previous rows while loading', async ({
   page,
 }) => {
