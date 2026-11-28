@@ -71,7 +71,7 @@ export function IncidentTimeline({
     <section className="panel detail-panel" aria-labelledby="reporter-timeline-heading">
       <h2 id="reporter-timeline-heading">Status history</h2>
       {state.events.length > 0 && (
-        <ol>
+        <ol className="incident-timeline" role="list">
           {state.events.map((event, index) => (
             <li key={`${index}/${event.occurred_at}/${event.status}`}>
               {statusLabels[event.status]} ·{' '}

@@ -260,7 +260,9 @@ test('recovers a concurrent review and keeps it read-only after reassignment', a
   });
   await page.getByLabel('Your message').fill('Public follow-up');
   await page.getByRole('button', { name: 'Post comment' }).click();
-  await expect(page.locator('.incident-metadata')).toContainText('Unassigned');
+  await expect(
+    page.getByRole('region', { name: 'Assignment and next steps' }),
+  ).toContainText('Unassigned');
   await expect(page.getByText('Reason: Independent review')).toBeVisible();
   await expect(page.getByRole('form', { name: 'AI feedback review' })).toHaveCount(0);
   expect(reads).toBe(eligibleReads);

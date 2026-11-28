@@ -81,7 +81,9 @@ export function IncidentDiscussion({
       aria-labelledby="comments-heading"
     >
       <div className="workflow-row">
-        <h2 id="comments-heading">Comments</h2>
+        <h2 id="comments-heading" tabIndex={-1}>
+          {professional ? 'Discussion' : 'Public discussion'}
+        </h2>
         <button
           className="button button-secondary"
           onClick={() => setRefresh((v) => v + 1)}

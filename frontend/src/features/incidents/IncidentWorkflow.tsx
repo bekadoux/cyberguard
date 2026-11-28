@@ -55,6 +55,9 @@ export function IncidentWorkflow({
     }
   }
   const disabled = busy || pending;
+  const canAssign =
+    user?.role === 'admin' && !['resolved', ...terminal].includes(incident.status);
+  const canConfirmFields = canEdit && !terminal.includes(incident.status);
   const needsReason =
     status === 'false_positive' ||
     (status === 'investigating' &&
@@ -64,7 +67,16 @@ export function IncidentWorkflow({
       className="panel detail-panel workflow-card"
       aria-labelledby="workflow-heading"
     >
-      <h2 id="workflow-heading">Investigation actions</h2>
+      <h2 id="workflow-heading" tabIndex={-1}>
+        {user?.role === 'employee' ? 'Resolution options' : 'Investigation actions'}
+      </h2>
+      {!canClaim &&
+        !canAssign &&
+        !canConfirmFields &&
+        transitions.length === 0 &&
+        user?.role !== 'admin' && (
+          <p className="muted">No changes are available for your role or assignment.</p>
+        )}
       {error && (
         <p role="alert" className="notice notice-error">
           {error}
@@ -90,7 +102,7 @@ export function IncidentWorkflow({
           </button>
         </div>
       )}
-      {user?.role === 'admin' && !['resolved', ...terminal].includes(incident.status) && (
+      {canAssign && (
         <AssignmentPicker
           disabled={disabled}
           currentId={incident.assigned_analyst_id}
@@ -99,7 +111,7 @@ export function IncidentWorkflow({
           }
         />
       )}
-      {canEdit && !terminal.includes(incident.status) && (
+      {canConfirmFields && (
         <ConfirmedFields
           incident={incident}
           disabled={disabled}
@@ -151,7 +163,7 @@ export function IncidentWorkflow({
           </label>
           {status === 'awaiting_reporter' && (
             <p className="muted">
-              Post a public question in Comments before requesting a reporter reply.
+              Post a public question in Discussion before requesting a reporter reply.
             </p>
           )}
           {status === 'investigating' && incident.status === 'triage' && (

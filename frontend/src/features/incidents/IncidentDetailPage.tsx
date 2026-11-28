@@ -1,5 +1,5 @@
 import { AlertCircle, ArrowLeft, FileText, LoaderCircle } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, type MouseEvent } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { ApiError } from '../../shared/api/client';
 import { useAuth } from '../auth/use-auth';
@@ -25,6 +25,14 @@ const dateTime = (date: string) =>
     timeZoneName: 'short',
   });
 
+function jumpToSection(event: MouseEvent<HTMLAnchorElement>) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const heading = document.getElementById(event.currentTarget.hash.slice(1));
+  if (!heading) return;
+  event.preventDefault();
+  heading.focus();
+}
+
 export function IncidentDetailPage() {
   const { id = '' } = useParams();
   const { user } = useAuth();
@@ -39,11 +47,46 @@ function ScopedDetail({ id }: { id: string }) {
   const incident = detail.incident;
   const notFound = detail.error instanceof ApiError && detail.error.status === 404;
   const professional = user?.role === 'analyst' || user?.role === 'admin';
+  const reporter = incident !== null && isReporter(incident.reporter_id, user?.id);
+  const awaitingReply = reporter && incident?.status === 'awaiting_reporter';
+  const reviewResolution = reporter && incident?.status === 'resolved';
+  const showAssignmentInSummary = professional && !awaitingReply && !reviewResolution;
+  const assignmentLabel =
+    incident?.assigned_analyst?.username ??
+    (incident?.assigned_analyst_id ? 'Analyst account unavailable' : 'Unassigned');
   useEffect(() => {
     document.title = 'Incident detail · CyberGuard';
   }, []);
+  const originalReport = incident && (
+    <section className="panel detail-panel" aria-labelledby="original-report-heading">
+      <h2 id="original-report-heading">
+        <FileText size={18} aria-hidden="true" />
+        Original report
+      </h2>
+      <p className="text-preserved incident-description">{incident.description}</p>
+      <h3>Affected system</h3>
+      <p className="text-preserved">{incident.affected_system ?? 'Not provided'}</p>
+    </section>
+  );
+  const resolution = incident && incident.resolution_note !== null && (
+    <section className="panel detail-panel" aria-labelledby="resolution-heading">
+      <h2 id="resolution-heading">Resolution</h2>
+      <p className="text-preserved">{incident.resolution_note}</p>
+    </section>
+  );
+  const history = reporter && (
+    <IncidentTimeline incidentId={id} revision={detail.revision} />
+  );
+  const discussion = incident && (
+    <IncidentDiscussion
+      incident={incident}
+      professional={professional}
+      revision={detail.revision}
+      onChanged={detail.retry}
+    />
+  );
   return (
-    <section aria-label="Incident detail">
+    <section className="incident-detail" aria-label="Incident detail">
       <Link className="back-link" to={incidentListBackLink(location.state)}>
         <ArrowLeft size={16} aria-hidden="true" />
         Back to incidents
@@ -94,37 +137,80 @@ function ScopedDetail({ id }: { id: string }) {
                 </time>
               </p>
             </div>
-            <IncidentStatusBadge status={incident.status} />
+            <IncidentStatusBadge
+              status={incident.status}
+              reporter={!professional && reporter}
+            />
           </div>
+          {(professional || awaitingReply || reviewResolution) && (
+            <section
+              className="panel incident-next-action"
+              aria-label="Assignment and next steps"
+            >
+              {awaitingReply && (
+                <div>
+                  <strong>The security team is waiting for your reply.</strong>
+                  <p>A public reply resumes the investigation.</p>
+                </div>
+              )}
+              {reviewResolution && (
+                <div>
+                  <strong>Review the resolution</strong>
+                  <p>Confirm it or request another review.</p>
+                </div>
+              )}
+              {showAssignmentInSummary && (
+                <div>
+                  <strong>Assigned analyst</strong>
+                  <p>{assignmentLabel}</p>
+                  {incident.assigned_analyst && (
+                    <span className="metadata-id">{incident.assigned_analyst.id}</span>
+                  )}
+                </div>
+              )}
+              <div className="incident-next-links">
+                {awaitingReply && (
+                  <a
+                    className="button button-primary"
+                    href="#comments-heading"
+                    onClick={jumpToSection}
+                  >
+                    Go to discussion
+                  </a>
+                )}
+                {(professional || reviewResolution) && (
+                  <a
+                    className="button button-secondary"
+                    href="#workflow-heading"
+                    onClick={jumpToSection}
+                  >
+                    {reviewResolution ? 'Review options' : 'Manage incident'}
+                  </a>
+                )}
+              </div>
+            </section>
+          )}
           <div className="incident-detail-grid">
             <div className="incident-report-content">
-              <section
-                className="panel detail-panel"
-                aria-labelledby="original-report-heading"
-              >
-                <h2 id="original-report-heading">
-                  <FileText size={18} aria-hidden="true" />
-                  Original report
-                </h2>
-                <p className="text-preserved incident-description">
-                  {incident.description}
-                </p>
-                <h3>Affected system</h3>
-                <p className="text-preserved">
-                  {incident.affected_system ?? 'Not provided'}
-                </p>
-              </section>
-              <section
-                className="panel detail-panel"
-                aria-labelledby="resolution-heading"
-              >
-                <h2 id="resolution-heading">Resolution</h2>
-                <p
-                  className={`text-preserved${incident.resolution_note === null ? ' muted' : ''}`}
-                >
-                  {incident.resolution_note ?? 'No resolution has been recorded.'}
-                </p>
-              </section>
+              {professional ? (
+                <>
+                  {originalReport}
+                  {resolution}
+                </>
+              ) : (
+                <>
+                  {reviewResolution && (
+                    <>
+                      {resolution}
+                      <IncidentWorkflow incident={incident} onChanged={detail.changed} />
+                    </>
+                  )}
+                  {history}
+                  {discussion}
+                  {!reviewResolution && resolution}
+                  {originalReport}
+                </>
+              )}
             </div>
             <aside
               className="panel detail-panel incident-metadata"
@@ -150,24 +236,19 @@ function ScopedDetail({ id }: { id: string }) {
                     </dd>
                   </div>
                 )}
-                <div>
-                  <dt>Assigned analyst</dt>
-                  <dd>
-                    {incident.assigned_analyst ? (
-                      <>
-                        <span>
-                          {incident.assigned_analyst.username ??
-                            'Analyst account unavailable'}
-                        </span>
+                {!showAssignmentInSummary && (
+                  <div>
+                    <dt>Assigned analyst</dt>
+                    <dd>
+                      {assignmentLabel}
+                      {incident.assigned_analyst && (
                         <span className="metadata-id">
                           {incident.assigned_analyst.id}
                         </span>
-                      </>
-                    ) : (
-                      'Unassigned'
-                    )}
-                  </dd>
-                </div>
+                      )}
+                    </dd>
+                  </div>
+                )}
                 <div>
                   <dt>Reported by</dt>
                   <dd>
@@ -190,27 +271,28 @@ function ScopedDetail({ id }: { id: string }) {
                   <dt>Incident ID</dt>
                   <dd className="metadata-id">{incident.id}</dd>
                 </div>
+                {incident.resolution_note === null && (
+                  <div>
+                    <dt>Resolution</dt>
+                    <dd className="muted">No resolution has been recorded.</dd>
+                  </div>
+                )}
               </dl>
               <p className="metadata-hint">Times are shown in your local time zone.</p>
             </aside>
           </div>
-          {isReporter(incident.reporter_id, user?.id) && (
-            <IncidentTimeline incidentId={incident.id} revision={detail.revision} />
-          )}
           {professional && (
-            <AssessmentPanel
-              incidentId={incident.id}
-              incident={incident}
-              onChanged={detail.retry}
-            />
+            <div className="incident-staff-content">
+              <IncidentWorkflow incident={incident} onChanged={detail.changed} />
+              <AssessmentPanel
+                incidentId={incident.id}
+                incident={incident}
+                onChanged={detail.retry}
+              />
+              {history}
+              {discussion}
+            </div>
           )}
-          <IncidentWorkflow incident={incident} onChanged={detail.changed} />
-          <IncidentDiscussion
-            incident={incident}
-            professional={professional}
-            revision={detail.revision}
-            onChanged={detail.retry}
-          />
         </>
       )}
     </section>

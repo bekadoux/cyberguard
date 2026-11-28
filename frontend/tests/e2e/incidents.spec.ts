@@ -484,6 +484,9 @@ test('updates the incident status and reporter timeline after a public reply', a
   });
 
   await page.goto(`/incidents/${first.id}`);
+  await expect(page.locator('.page-heading').getByText('Action needed')).toBeVisible();
+  await page.getByRole('link', { name: 'Go to discussion' }).click();
+  await expect(page.getByRole('heading', { name: 'Public discussion' })).toBeFocused();
   const events = page
     .getByRole('region', { name: 'Status history' })
     .getByRole('listitem');
@@ -494,6 +497,7 @@ test('updates the incident status and reporter timeline after a public reply', a
     page.locator('.page-heading').getByText('Investigating', { exact: true }),
   ).toBeVisible();
   await expect(events).toHaveText([/^Investigating/, /^Awaiting reporter/]);
+  await expect(page.getByRole('link', { name: 'Go to discussion' })).toHaveCount(0);
 });
 
 for (const role of ['analyst', 'admin'] as const) {
@@ -601,7 +605,9 @@ test('searches and pages active analysts without discarding incident drafts', as
   await page.getByRole('button', { name: 'Next analysts' }).click();
   await page.getByLabel('Active analyst').selectOption(laterAnalyst.id);
   await page.getByRole('button', { name: 'Save assignment' }).click();
-  await expect(page.locator('.incident-metadata')).toContainText('sam_2');
+  await expect(
+    page.getByRole('region', { name: 'Assignment and next steps' }),
+  ).toContainText('sam_2');
   expect(queries.slice(-2)).toEqual([
     { eligible: 'analyst', limit: '50', q: 'sam' },
     { eligible: 'analyst', limit: '50', q: 'sam', cursor: 'sam_1' },

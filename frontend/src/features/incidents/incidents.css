@@ -297,6 +297,76 @@
   gap: 24px;
   min-width: 0;
 }
+.incident-next-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 14px 18px;
+  border-inline-start: 3px solid var(--accent);
+}
+.incident-next-action > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.incident-next-action p {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+.incident-next-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.incident-next-links .button {
+  min-height: 44px;
+}
+.incident-staff-content {
+  display: grid;
+  gap: 24px;
+  margin-top: 24px;
+}
+.incident-report-content > .workflow-card,
+.incident-staff-content > .workflow-card,
+.incident-staff-content > .assessment-panel {
+  margin-top: 0;
+}
+.incident-timeline {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.incident-timeline li {
+  position: relative;
+  border-inline-start: 2px solid var(--border-subtle);
+  margin-inline-start: 5px;
+  padding: 0 0 12px 16px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.incident-timeline li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -6px;
+  top: 5px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+}
+.incident-timeline li:first-child {
+  color: var(--text);
+  font-weight: 650;
+}
+.incident-timeline li:last-child {
+  border-inline-start-color: transparent;
+  padding-bottom: 0;
+}
 .detail-panel {
   padding: 28px;
   min-width: 0;
@@ -378,9 +448,13 @@
   font-size: 12px;
 }
 .assessment-panel .assessment-advisory {
-  color: var(--text-secondary);
-  font-size: 12px;
-  margin-bottom: 22px;
+  margin-bottom: 20px;
+  padding: 12px 14px;
+  border-inline-start: 3px solid var(--advisory);
+  border-radius: var(--radius);
+  background: var(--advisory-surface);
+  color: var(--advisory);
+  font-size: 13px;
 }
 .assessment-state {
   display: flex;
