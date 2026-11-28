@@ -32,15 +32,13 @@
   gap: 8px;
 }
 
-.admin-users-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(225px, 1fr);
-  align-items: start;
-  gap: 18px;
+.admin-create-panel {
+  max-width: 640px;
+  margin-bottom: 18px;
 }
 
-.admin-users-layout > .workflow-card {
-  margin-top: 0;
+.admin-users {
+  container-type: inline-size;
 }
 
 .admin-filters {
@@ -76,21 +74,92 @@
 }
 
 .admin-session-note {
-  margin: 14px 0;
+  margin-bottom: 12px;
 }
 
-.admin-account-identity {
-  display: grid;
-  min-width: 0;
-  gap: 6px;
+.admin-accounts {
+  width: 100%;
+  margin-top: 16px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: left;
+  font-size: 14px;
+}
+
+.admin-accounts thead th {
+  padding: 10px 12px;
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.admin-accounts thead th:first-child {
+  width: 42%;
+}
+
+.admin-accounts thead th:last-child,
+.admin-accounts .admin-actions-cell {
+  text-align: end;
+}
+
+.admin-account-row > * {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-subtle);
   overflow-wrap: anywhere;
 }
 
-.admin-account-badges {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+.admin-account-row:has(.admin-row-toggle[aria-expanded='true']),
+.admin-account-row:focus-within {
+  background: var(--surface-muted);
+}
+
+.admin-owner-label {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.admin-role-cell .incident-status {
+  white-space: normal;
+}
+
+.admin-row-toggle {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.admin-account-panel td {
+  padding: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-muted);
+}
+
+.admin-account-actions {
+  max-width: 640px;
+}
+
+.admin-action-reason {
+  display: grid;
   gap: 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.admin-action-reason textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px;
+  resize: vertical;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
 }
 
 .incident-status.status-active {
@@ -139,11 +208,63 @@
   display: none;
 }
 
-@media (max-width: 760px) {
-  .admin-users-layout {
-    grid-template-columns: minmax(0, 1fr);
+@container (max-width: 540px) {
+  .admin-accounts thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
+  .admin-accounts,
+  .admin-accounts tbody,
+  .admin-account-row > *,
+  .admin-account-panel,
+  .admin-account-panel td {
+    display: block;
+  }
+
+  .admin-account-row {
+    display: grid;
+    grid-template:
+      'user user actions'
+      'role status actions' / auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 5px 8px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .admin-account-row > * {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .admin-account-row th {
+    grid-area: user;
+  }
+
+  .admin-role-cell {
+    grid-area: role;
+  }
+
+  .admin-status-cell {
+    grid-area: status;
+  }
+
+  .admin-actions-cell {
+    grid-area: actions;
+    align-self: center;
+  }
+
+  .admin-row-toggle span {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
   .admin-audit thead {
     position: absolute;
     width: 1px;

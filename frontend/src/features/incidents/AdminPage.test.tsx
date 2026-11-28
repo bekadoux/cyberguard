@@ -43,8 +43,12 @@ async function setup(
       </MemoryRouter>
     </AuthContext.Provider>,
   );
-  const select = await screen.findByRole('combobox', { name: 'Role for case-owner' });
-  return { users, select, user: userEvent.setup() };
+  await screen.findByRole('button', { name: 'Actions for case-owner' });
+  return { users, user: userEvent.setup() };
+}
+
+async function openActions(user: ReturnType<typeof userEvent.setup>, username: string) {
+  await user.click(screen.getByRole('button', { name: `Actions for ${username}` }));
 }
 
 it('keeps the demo control hidden when disabled', async () => {
@@ -92,7 +96,9 @@ it('does not submit on cancel and explains why ineligible accounts prevent seedi
 });
 
 it('keeps the confirmed role on cancel and failure, and shows the saved role on success', async () => {
-  const { users, select, user } = await setup();
+  const { users, user } = await setup();
+  await openActions(user, account.username);
+  const select = screen.getByRole('combobox', { name: 'Role for case-owner' });
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
   const save = vi.spyOn(adminApi, 'role').mockRejectedValueOnce(new Error());
   await user.selectOptions(select, 'analyst');
@@ -122,6 +128,9 @@ const invalidPasswords = [
 it('validates username and password before creating, and sends the original 12 bytes', async () => {
   const { user } = await setup();
   const create = vi.spyOn(adminApi, 'create').mockResolvedValue(undefined);
+  const createToggle = screen.getByRole('button', { name: 'Create user' });
+  expect(createToggle).toHaveAttribute('aria-expanded', 'false');
+  await user.click(createToggle);
   const username = screen.getByLabelText('Username');
   const input = screen.getByLabelText('Initial password');
   const submit = screen.getByRole('button', { name: 'Create account' });
@@ -148,6 +157,7 @@ it('validates username and password before creating, and sends the original 12 b
 it('masks the reset password, discards canceled input, and submits only a valid confirmed reset', async () => {
   const { user } = await setup();
   const reset = vi.spyOn(adminApi, 'password').mockResolvedValue(undefined);
+  await openActions(user, account.username);
   const open = screen.getByRole('button', { name: 'Reset password for case-owner' });
   const field = () => screen.getByLabelText('New password for case-owner');
   await user.click(open);
@@ -179,6 +189,7 @@ it('masks the reset password, discards canceled input, and submits only a valid 
 it('requires and forwards the owner’s current password only for their own reset', async () => {
   const { user } = await setup(currentAdmin.id, [account, currentAdmin]);
   const reset = vi.spyOn(adminApi, 'password').mockResolvedValue(undefined);
+  await openActions(user, currentAdmin.username);
   const open = screen.getByRole('button', { name: 'Reset password for admin' });
   await user.click(open);
   const current = () => screen.getByLabelText('Current password for admin');
@@ -210,14 +221,33 @@ it('requires and forwards the owner’s current password only for their own rese
 
 it('disables changes to another owner without hiding normal account controls', async () => {
   const owner = { ...currentAdmin, id: 'other-owner', username: 'protected-admin' };
-  await setup(owner.id, [account, owner]);
+  const { user } = await setup(owner.id, [account, owner]);
+  expect(screen.queryByRole('button', { name: /Reset password for/ })).toBeNull();
+  await openActions(user, owner.username);
   expect(
     screen.getByRole('combobox', { name: 'Role for protected-admin' }),
   ).toBeDisabled();
   expect(
     screen.getByRole('button', { name: 'Reset password for protected-admin' }),
   ).toBeDisabled();
+  await openActions(user, account.username);
+  expect(
+    screen.queryByRole('button', { name: 'Reset password for protected-admin' }),
+  ).toBeNull();
   expect(
     screen.getByRole('button', { name: 'Reset password for case-owner' }),
   ).toBeEnabled();
+});
+
+it('does not carry a reason from one account to the next', async () => {
+  const { user } = await setup(currentAdmin.id, [account, currentAdmin]);
+  await openActions(user, account.username);
+  await user.type(
+    screen.getByLabelText(/Reason for account changes/),
+    'First account only',
+  );
+  await openActions(user, currentAdmin.username);
+  expect(screen.getByLabelText(/Reason for account changes/)).toHaveValue('');
+  await openActions(user, account.username);
+  expect(screen.getByLabelText(/Reason for account changes/)).toHaveValue('');
 });

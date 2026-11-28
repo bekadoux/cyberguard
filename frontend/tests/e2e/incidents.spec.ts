@@ -165,11 +165,13 @@ test('creates employees and confirms the owner’s own password change', async (
   });
   await page.goto('/admin');
   await expect(page.getByRole('combobox', { name: 'Role', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Create user', exact: true }).click();
   await page.getByLabel('Username').fill('new-employee');
   await page.getByLabel('Initial password').fill('synthetic new account password');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('status')).toHaveText('User created.');
 
+  await page.getByRole('button', { name: `Actions for ${admin.username}` }).click();
   await page
     .getByRole('button', { name: `Reset password for ${admin.username}` })
     .click();

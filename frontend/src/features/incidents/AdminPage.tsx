@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { Ellipsis } from 'lucide-react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { roleLabels } from '../auth/labels';
 import { useAuth } from '../auth/use-auth';
@@ -111,6 +112,117 @@ function ResetPasswordForm({
   );
 }
 
+function AccountActions({
+  account,
+  isOwner,
+  isSelf,
+  ownerKnown,
+  busy,
+  pending,
+  mutate,
+}: {
+  account: ManagedUser;
+  isOwner: boolean;
+  isSelf: boolean;
+  ownerKnown: boolean;
+  busy: boolean;
+  pending: boolean;
+  mutate: (action: () => Promise<unknown>, confirmation: string) => Promise<void>;
+}) {
+  const [reason, setReason] = useState('');
+  const [resetOpen, setResetOpen] = useState(false);
+  const resetOpener = useRef<HTMLButtonElement>(null);
+  const mayReset = ownerKnown && (!isOwner || isSelf);
+  const statusAction = account.is_blocked ? 'Unblock' : 'Block';
+
+  function closeReset() {
+    setResetOpen(false);
+    resetOpener.current?.focus();
+  }
+
+  return (
+    <section className="admin-account-actions" aria-label={`Manage ${account.username}`}>
+      <p className="admin-session-note muted">
+        Account changes invalidate the affected user’s existing sessions.
+      </p>
+      <label className="admin-action-reason">
+        Reason for account changes (optional)
+        <textarea
+          rows={2}
+          maxLength={1000}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+        />
+      </label>
+      <div className="workflow-actions">
+        <label>
+          Role
+          <select
+            aria-label={`Role for ${account.username}`}
+            value={account.role}
+            disabled={busy || isSelf || isOwner}
+            onChange={(event) => {
+              const role = event.target.value as ManagedUser['role'];
+              if (window.confirm(`Change role for ${account.username}?`))
+                void mutate(
+                  () => adminApi.role(account.id, role, reason),
+                  'Role updated.',
+                );
+            }}
+          >
+            {roles.map((role) => (
+              <option key={role} value={role}>
+                {roleLabels[role]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          className="button button-secondary"
+          disabled={busy || isSelf || isOwner}
+          onClick={() => {
+            if (window.confirm(`${statusAction} ${account.username}?`))
+              void mutate(
+                () => adminApi.block(account.id, !account.is_blocked, reason),
+                'Account status updated.',
+              );
+          }}
+        >
+          {statusAction}
+        </button>
+        <button
+          ref={resetOpener}
+          type="button"
+          className="button button-secondary"
+          aria-label={`Reset password for ${account.username}`}
+          aria-expanded={resetOpen && mayReset}
+          disabled={busy || pending || !mayReset}
+          onClick={() => setResetOpen(!resetOpen)}
+        >
+          Reset password
+        </button>
+      </div>
+      {resetOpen && mayReset && (
+        <ResetPasswordForm
+          key={String(isOwner)}
+          username={account.username}
+          confirmCurrentPassword={isOwner && isSelf}
+          disabled={busy || pending}
+          onCancel={closeReset}
+          onSubmit={(next, current) => {
+            closeReset();
+            void mutate(
+              () => adminApi.password(account.id, next, reason, current),
+              'Password reset.',
+            );
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
 export function AdminPage() {
   const { user, pending, runProtected } = useAuth();
   const [params] = useSearchParams();
@@ -121,9 +233,9 @@ export function AdminPage() {
   const [ownerId, setOwnerId] = useState<string | null>();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [resetId, setResetId] = useState<string | null>(null);
-  const resetOpener = useRef<HTMLButtonElement | null>(null);
-  const [reason, setReason] = useState('');
+  const [showCreate, setShowCreate] = useState(false);
+  const createOpener = useRef<HTMLButtonElement>(null);
+  const [actionsId, setActionsId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [busy, setBusy] = useState(false);
@@ -181,6 +293,12 @@ export function AdminPage() {
       setBusy(false);
     }
   }
+  function closeCreate() {
+    setShowCreate(false);
+    setUsername('');
+    setPassword('');
+    createOpener.current?.focus();
+  }
   if (user?.role !== 'admin') return <p role="alert">Administrator access required.</p>;
   return (
     <section className="admin-page" aria-label="Administration">
@@ -203,9 +321,16 @@ export function AdminPage() {
             Refresh
           </button>
           {!showAudit && (
-            <a className="button button-primary" href="#create-user-heading">
+            <button
+              ref={createOpener}
+              type="button"
+              className="button button-primary"
+              aria-expanded={showCreate}
+              aria-controls="create-user-panel"
+              onClick={() => (showCreate ? closeCreate() : setShowCreate(true))}
+            >
               Create user
-            </a>
+            </button>
           )}
         </div>
       </div>
@@ -228,197 +353,40 @@ export function AdminPage() {
         </p>
       )}
       <div hidden={showAudit}>
-        <DemoIncidentsPanel key={user.id} />
-        <div className="admin-users-layout">
-          <section className="panel detail-panel workflow-card">
-            <h2>Manage users</h2>
-            <div className="admin-filters" role="group" aria-label="Filter loaded users">
-              <label>
-                Filter loaded users
-                <input
-                  type="search"
-                  value={userFilter}
-                  onChange={(event) => setUserFilter(event.target.value)}
-                />
-              </label>
-              <label>
-                Role filter
-                <select
-                  value={roleFilter}
-                  onChange={(event) => setRoleFilter(event.target.value)}
-                >
-                  <option value="">All roles</option>
-                  {roles.map((role) => (
-                    <option key={role} value={role}>
-                      {roleLabels[role]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Account status
-                <select
-                  value={statusFilter}
-                  onChange={(event) => setStatusFilter(event.target.value)}
-                >
-                  <option value="">All statuses</option>
-                  <option value="active">Active</option>
-                  <option value="blocked">Blocked</option>
-                </select>
-              </label>
-            </div>
-            <p className="admin-session-note muted">
-              Account changes invalidate the affected user’s existing sessions.
-            </p>
+        <section
+          className="panel detail-panel admin-create-panel"
+          id="create-user-panel"
+          aria-labelledby="create-user-heading"
+          hidden={!showCreate}
+        >
+          <h2 id="create-user-heading">Create user</h2>
+          <p>New accounts are employees. To assign another role, use Manage users.</p>
+          <form
+            className="workflow-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void mutate(() => adminApi.create(username, password), 'User created.');
+              setPassword('');
+            }}
+          >
             <label>
-              Reason for account changes (optional)
-              <textarea
-                rows={2}
-                maxLength={1000}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
+              Username
+              <input
+                required
+                minLength={3}
+                maxLength={64}
+                pattern="[a-z0-9][a-z0-9_.\-]{2,63}"
+                autoComplete="off"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
               />
             </label>
-            <ul className="activity-list">
-              {visibleUsers.map((account) => {
-                const isOwner = account.id === ownerId;
-                const isSelf = account.id === user.id;
-                const mayReset = ownerId !== undefined && (!isOwner || isSelf);
-                return (
-                  <li key={account.id}>
-                    <div className="workflow-row">
-                      <div className="admin-account-identity">
-                        <strong>{account.username}</strong>{' '}
-                        <span className="admin-account-badges">
-                          <span className="incident-status">
-                            {roleLabels[account.role]}
-                          </span>
-                          <span
-                            className={`incident-status ${account.is_blocked ? 'status-blocked' : 'status-active'}`}
-                          >
-                            {account.is_blocked ? 'Blocked' : 'Active'}
-                          </span>
-                          {isOwner && (
-                            <span className="incident-status">Application owner</span>
-                          )}
-                        </span>
-                      </div>
-                      <span className="metadata-id">{account.id.slice(0, 8)}</span>
-                    </div>
-                    <div className="workflow-actions">
-                      <label>
-                        Role
-                        <select
-                          aria-label={`Role for ${account.username}`}
-                          value={account.role}
-                          disabled={busy || isSelf || isOwner}
-                          onChange={(e) => {
-                            const nextRole = e.target.value as ManagedUser['role'];
-                            if (window.confirm(`Change role for ${account.username}?`))
-                              void mutate(
-                                () => adminApi.role(account.id, nextRole, reason),
-                                'Role updated.',
-                              );
-                          }}
-                        >
-                          {roles.map((r) => (
-                            <option key={r} value={r}>
-                              {r}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <button
-                        type="button"
-                        className="button button-secondary"
-                        disabled={busy || isSelf || isOwner}
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              `${account.is_blocked ? 'Unblock' : 'Block'} ${account.username}?`,
-                            )
-                          )
-                            void mutate(
-                              () =>
-                                adminApi.block(account.id, !account.is_blocked, reason),
-                              'Account status updated.',
-                            );
-                        }}
-                      >
-                        {account.is_blocked ? 'Unblock' : 'Block'}
-                      </button>
-                      <button
-                        type="button"
-                        className="button button-secondary"
-                        aria-label={`Reset password for ${account.username}`}
-                        aria-expanded={resetId === account.id}
-                        disabled={busy || pending || !mayReset}
-                        onClick={(e) => {
-                          resetOpener.current = e.currentTarget;
-                          setResetId(resetId === account.id ? null : account.id);
-                        }}
-                      >
-                        Reset password
-                      </button>
-                    </div>
-                    {resetId === account.id && mayReset && (
-                      <ResetPasswordForm
-                        key={String(isOwner)}
-                        username={account.username}
-                        confirmCurrentPassword={isOwner && isSelf}
-                        disabled={busy || pending}
-                        onCancel={() => {
-                          setResetId(null);
-                          resetOpener.current?.focus();
-                        }}
-                        onSubmit={(next, current) => {
-                          setResetId(null);
-                          void mutate(
-                            () => adminApi.password(account.id, next, reason, current),
-                            'Password reset.',
-                          );
-                        }}
-                      />
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-            {users.length === 0 && <p className="muted">No users loaded.</p>}
-            {users.length > 0 && visibleUsers.length === 0 && (
-              <p className="muted">No loaded users match these filters.</p>
-            )}
-          </section>
-          <section className="panel detail-panel workflow-card">
-            <h2 id="create-user-heading" tabIndex={-1}>
-              Create user
-            </h2>
-            <p>New accounts are employees. To assign another role, use Manage users.</p>
-            <form
-              className="workflow-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void mutate(() => adminApi.create(username, password), 'User created.');
-                setPassword('');
-              }}
-            >
-              <label>
-                Username
-                <input
-                  required
-                  minLength={3}
-                  maxLength={64}
-                  pattern="[a-z0-9][a-z0-9_.\-]{2,63}"
-                  autoComplete="off"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                />
-              </label>
-              <NewPasswordField
-                label="Initial password"
-                value={password}
-                onChange={setPassword}
-              />
+            <NewPasswordField
+              label="Initial password"
+              value={password}
+              onChange={setPassword}
+            />
+            <div className="workflow-actions">
               <button
                 type="submit"
                 className="button button-primary"
@@ -426,9 +394,134 @@ export function AdminPage() {
               >
                 Create account
               </button>
-            </form>
-          </section>
-        </div>
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={closeCreate}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </section>
+        <section
+          className="panel detail-panel admin-users"
+          aria-labelledby="manage-users-heading"
+        >
+          <h2 id="manage-users-heading">Manage users</h2>
+          <div className="admin-filters" role="group" aria-label="Filter loaded users">
+            <label>
+              Filter loaded users
+              <input
+                type="search"
+                value={userFilter}
+                onChange={(event) => setUserFilter(event.target.value)}
+              />
+            </label>
+            <label>
+              Role filter
+              <select
+                value={roleFilter}
+                onChange={(event) => setRoleFilter(event.target.value)}
+              >
+                <option value="">All roles</option>
+                {roles.map((role) => (
+                  <option key={role} value={role}>
+                    {roleLabels[role]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Account status
+              <select
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
+              >
+                <option value="">All statuses</option>
+                <option value="active">Active</option>
+                <option value="blocked">Blocked</option>
+              </select>
+            </label>
+          </div>
+          {visibleUsers.length > 0 && (
+            <table className="admin-accounts" role="table">
+              <caption className="sr-only">Loaded user accounts</caption>
+              <thead>
+                <tr role="row">
+                  <th scope="col">User</th>
+                  <th scope="col">Role</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                {visibleUsers.map((account) => {
+                  const isOwner = account.id === ownerId;
+                  const expanded = account.id === actionsId;
+                  const panelId = `account-actions-${account.id}`;
+                  return (
+                    <Fragment key={account.id}>
+                      <tr role="row" className="admin-account-row">
+                        <th scope="row" role="rowheader">
+                          <strong>{account.username}</strong>
+                          {isOwner && (
+                            <span className="admin-owner-label">Application owner</span>
+                          )}
+                        </th>
+                        <td role="cell" className="admin-role-cell">
+                          <span className="incident-status">
+                            {roleLabels[account.role]}
+                          </span>
+                        </td>
+                        <td role="cell" className="admin-status-cell">
+                          <span
+                            className={`incident-status ${account.is_blocked ? 'status-blocked' : 'status-active'}`}
+                          >
+                            {account.is_blocked ? 'Blocked' : 'Active'}
+                          </span>
+                        </td>
+                        <td role="cell" className="admin-actions-cell">
+                          <button
+                            type="button"
+                            className="button button-secondary admin-row-toggle"
+                            aria-label={`Actions for ${account.username}`}
+                            aria-expanded={expanded}
+                            aria-controls={expanded ? panelId : undefined}
+                            onClick={() => setActionsId(expanded ? null : account.id)}
+                          >
+                            <Ellipsis size={18} aria-hidden="true" />
+                            <span>Actions</span>
+                          </button>
+                        </td>
+                      </tr>
+                      {expanded && (
+                        <tr role="row" className="admin-account-panel">
+                          <td role="cell" colSpan={4} id={panelId}>
+                            <AccountActions
+                              account={account}
+                              isOwner={isOwner}
+                              isSelf={account.id === user.id}
+                              ownerKnown={ownerId !== undefined}
+                              busy={busy}
+                              pending={pending}
+                              mutate={mutate}
+                            />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+          {users.length === 0 && <p className="muted">No users loaded.</p>}
+          {users.length > 0 && visibleUsers.length === 0 && (
+            <p className="muted">No loaded users match these filters.</p>
+          )}
+        </section>
+        <DemoIncidentsPanel key={user.id} />
       </div>
       {showAudit && (
         <section
