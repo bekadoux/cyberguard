@@ -156,12 +156,6 @@
   border-color: var(--danger);
 }
 
-.input-wrap > svg {
-  flex-shrink: 0;
-  margin-left: 12px;
-  color: var(--text-muted);
-}
-
 .input-wrap input {
   width: 100%;
   min-width: 0;
@@ -293,34 +287,34 @@
   margin-bottom: 14px;
 }
 
+.signup-panel h1 {
+  font-size: clamp(28px, 3.2vw, 40px);
+}
+
+.signup-panel .login-intro {
+  font-size: clamp(16px, 1.45vw, 18px);
+}
+
+.signup-panel .form-field > label {
+  font-size: 16px;
+}
+
+.signup-panel form {
+  margin-top: 22px;
+}
+
 .signup-panel .section-marker {
-  margin: 12px 0;
-}
-
-.auth-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-}
-
-.signup-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 18px;
-  color: var(--text-secondary);
-  line-height: 1.5;
-}
-
-.signup-note > svg {
-  flex-shrink: 0;
-  margin-top: 3px;
-  color: var(--accent);
+  margin-bottom: 12px;
 }
 
 .signup-success .sign-in-button {
   margin-top: 20px;
+}
+
+@media (min-width: 761px) {
+  .auth-content:has(.signup-panel) {
+    padding-block: clamp(20px, 2vw, 36px);
+  }
 }
 
 @media (min-width: 761px) and (max-height: 680px) {

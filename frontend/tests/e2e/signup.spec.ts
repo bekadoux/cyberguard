@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 const error = (code: string) => ({ error: { code, message: 'Safe server message.' } });
@@ -36,11 +37,51 @@ test('creates an employee without establishing a browser session', async ({ page
   await page.goto('/signup');
   await fill(page);
   await page.getByRole('button', { name: 'Create employee account' }).click();
-  await expect(page.getByRole('heading', { name: 'Account created' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Account created' })).toBeFocused();
   expect(count).toBe(1);
   expect(await page.evaluate(() => ({ ...localStorage }))).toEqual({});
   await page.getByRole('link', { name: 'Continue to sign in' }).click();
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test('keeps confirmation usable on a narrow screen without submitting on reveal', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/signup');
+  const password = page.getByLabel('Password', { exact: true });
+  const confirmation = page.getByLabel('Confirm password', { exact: true });
+  await page.getByRole('button', { name: 'Show confirmation password' }).click();
+  await expect(confirmation).toHaveAttribute('type', 'text');
+  await expect(password).toHaveAttribute('type', 'password');
+  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+  expect(await page.locator('html').evaluate((element) => element.scrollWidth)).toBe(320);
+});
+
+test('keeps mobile signup accessible in both palettes', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/signup');
+    await expect(
+      page.getByRole('heading', { name: 'Create your account' }),
+    ).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .analyze();
+    expect(results.violations).toEqual([]);
+  }
+});
+
+test('fits signup at the desktop reference size', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/signup');
+  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+  await expect(page.getByRole('contentinfo')).toBeInViewport({ ratio: 1 });
+  expect(await page.locator('html').evaluate((element) => element.scrollHeight)).toBe(
+    720,
+  );
 });
 
 test('handles feature-gated registration (HTTP 404) without showing success', async ({
