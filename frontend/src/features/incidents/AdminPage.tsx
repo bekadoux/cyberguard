@@ -142,7 +142,7 @@ function AccountActions({
 
   return (
     <section className="admin-account-actions" aria-label={`Manage ${account.username}`}>
-      <p className="admin-session-note muted">
+      <p className="admin-session-note">
         Account changes invalidate the affected user’s existing sessions.
       </p>
       <label className="admin-action-reason">

@@ -75,6 +75,7 @@
 
 .admin-session-note {
   margin-bottom: 12px;
+  color: var(--text-secondary);
 }
 
 .admin-accounts {
