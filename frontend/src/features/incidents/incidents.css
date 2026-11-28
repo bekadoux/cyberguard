@@ -312,6 +312,22 @@
   gap: 24px;
   min-width: 0;
 }
+.incident-reporter-grid {
+  grid-template-areas:
+    'updates context'
+    'discussion context';
+  grid-template-rows: auto 1fr;
+}
+.incident-reporter-grid .incident-reporter-updates {
+  grid-area: updates;
+}
+.incident-reporter-grid .incident-report-context {
+  grid-area: context;
+}
+.incident-public-discussion {
+  grid-area: discussion;
+  min-width: 0;
+}
 .incident-next-action {
   display: flex;
   align-items: center;
@@ -345,6 +361,7 @@
   margin-top: 24px;
 }
 .incident-report-content > .workflow-card,
+.incident-public-discussion > .workflow-card,
 .incident-staff-content > .workflow-card,
 .incident-staff-content > .assessment-panel {
   margin-top: 0;
@@ -546,6 +563,23 @@
   }
   .detail-panel {
     padding: 22px;
+  }
+  .incident-reporter-grid {
+    grid-template-areas:
+      'updates'
+      'original'
+      'discussion'
+      'metadata';
+    grid-template-rows: none;
+  }
+  .incident-reporter-grid .incident-report-context {
+    display: contents;
+  }
+  .incident-reporter-grid .incident-original-report {
+    grid-area: original;
+  }
+  .incident-reporter-grid .incident-metadata {
+    grid-area: metadata;
   }
 }
 .incident-status {

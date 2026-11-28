@@ -477,6 +477,28 @@ test('opens read-only detail and returns to the same list filters', async ({ pag
   await expect(page).toHaveURL('/incidents?status=submitted');
 });
 
+test('shows the original report beside status history on desktop and before mobile discussion', async ({
+  page,
+}) => {
+  await page.route(`**/api/incidents/${first.id}`, (route) =>
+    route.fulfill({ json: { incident: detail } }),
+  );
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`/incidents/${first.id}`);
+  const original = page.getByRole('region', { name: 'Original report' });
+  const history = page.getByRole('region', { name: 'Status history' });
+  const discussion = page.getByRole('region', { name: 'Public discussion' });
+  await expect(original).toBeInViewport();
+  const desktopReport = (await original.boundingBox())!;
+  const desktopHistory = (await history.boundingBox())!;
+  expect(desktopReport.x).toBeGreaterThan(desktopHistory.x);
+  expect(desktopReport.y).toBeCloseTo(desktopHistory.y, 0);
+  await page.setViewportSize({ width: 375, height: 667 });
+  const mobileReport = (await original.boundingBox())!;
+  expect(mobileReport.y).toBeGreaterThan((await history.boundingBox())!.y);
+  expect(mobileReport.y).toBeLessThan((await discussion.boundingBox())!.y);
+});
+
 test('updates the incident status and reporter timeline after a public reply', async ({
   page,
 }) => {

@@ -58,7 +58,10 @@ function ScopedDetail({ id }: { id: string }) {
     document.title = 'Incident detail · CyberGuard';
   }, []);
   const originalReport = incident && (
-    <section className="panel detail-panel" aria-labelledby="original-report-heading">
+    <section
+      className="panel detail-panel incident-original-report"
+      aria-labelledby="original-report-heading"
+    >
       <h2 id="original-report-heading">
         <FileText size={18} aria-hidden="true" />
         Original report
@@ -190,8 +193,14 @@ function ScopedDetail({ id }: { id: string }) {
               </div>
             </section>
           )}
-          <div className="incident-detail-grid">
-            <div className="incident-report-content">
+          <div
+            className={
+              professional
+                ? 'incident-detail-grid'
+                : 'incident-detail-grid incident-reporter-grid'
+            }
+          >
+            <div className="incident-report-content incident-reporter-updates">
               {professional ? (
                 <>
                   {originalReport}
@@ -206,80 +215,84 @@ function ScopedDetail({ id }: { id: string }) {
                     </>
                   )}
                   {history}
-                  {discussion}
                   {!reviewResolution && resolution}
-                  {originalReport}
                 </>
               )}
             </div>
-            <aside
-              className="panel detail-panel incident-metadata"
-              aria-labelledby="information-heading"
-            >
-              <h2 id="information-heading">Incident information</h2>
-              <dl>
-                <div>
-                  <dt>Category</dt>
-                  <dd>
-                    {incident.category
-                      ? categoryLabels[incident.category]
-                      : 'Not assessed'}
-                  </dd>
-                </div>
-                {professional && Object.hasOwn(incident, 'severity') && (
+            <div className="incident-report-content incident-report-context">
+              {!professional && originalReport}
+              <aside
+                className="panel detail-panel incident-metadata"
+                aria-labelledby="information-heading"
+              >
+                <h2 id="information-heading">Incident information</h2>
+                <dl>
                   <div>
-                    <dt>Severity</dt>
+                    <dt>Category</dt>
                     <dd>
-                      {incident.severity
-                        ? severityLabels[incident.severity]
+                      {incident.category
+                        ? categoryLabels[incident.category]
                         : 'Not assessed'}
                     </dd>
                   </div>
-                )}
-                {!showAssignmentInSummary && (
+                  {professional && Object.hasOwn(incident, 'severity') && (
+                    <div>
+                      <dt>Severity</dt>
+                      <dd>
+                        {incident.severity
+                          ? severityLabels[incident.severity]
+                          : 'Not assessed'}
+                      </dd>
+                    </div>
+                  )}
+                  {!showAssignmentInSummary && (
+                    <div>
+                      <dt>Assigned analyst</dt>
+                      <dd>
+                        {assignmentLabel}
+                        {incident.assigned_analyst && (
+                          <span className="metadata-id">
+                            {incident.assigned_analyst.id}
+                          </span>
+                        )}
+                      </dd>
+                    </div>
+                  )}
                   <div>
-                    <dt>Assigned analyst</dt>
+                    <dt>Reported by</dt>
                     <dd>
-                      {assignmentLabel}
-                      {incident.assigned_analyst && (
-                        <span className="metadata-id">
-                          {incident.assigned_analyst.id}
-                        </span>
+                      {incident.reporter_id === user?.id ? (
+                        'You'
+                      ) : (
+                        <span className="metadata-id">{incident.reporter_id}</span>
                       )}
                     </dd>
                   </div>
-                )}
-                <div>
-                  <dt>Reported by</dt>
-                  <dd>
-                    {incident.reporter_id === user?.id ? (
-                      'You'
-                    ) : (
-                      <span className="metadata-id">{incident.reporter_id}</span>
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Last updated</dt>
-                  <dd>
-                    <time dateTime={incident.updated_at}>
-                      {dateTime(incident.updated_at)}
-                    </time>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Incident ID</dt>
-                  <dd className="metadata-id">{incident.id}</dd>
-                </div>
-                {incident.resolution_note === null && (
                   <div>
-                    <dt>Resolution</dt>
-                    <dd className="muted">No resolution has been recorded.</dd>
+                    <dt>Last updated</dt>
+                    <dd>
+                      <time dateTime={incident.updated_at}>
+                        {dateTime(incident.updated_at)}
+                      </time>
+                    </dd>
                   </div>
-                )}
-              </dl>
-              <p className="metadata-hint">Times are shown in your local time zone.</p>
-            </aside>
+                  <div>
+                    <dt>Incident ID</dt>
+                    <dd className="metadata-id">{incident.id}</dd>
+                  </div>
+                  {incident.resolution_note === null && (
+                    <div>
+                      <dt>Resolution</dt>
+                      <dd className="muted">No resolution has been recorded.</dd>
+                    </div>
+                  )}
+                </dl>
+                <p className="metadata-hint">Times are shown in your local time zone.</p>
+              </aside>
+            </div>
+            {!professional && (
+              <div className="incident-public-discussion">{discussion}</div>
+            )}
           </div>
           {professional && (
             <div className="incident-staff-content">
