@@ -119,6 +119,51 @@ button svg {
   color: var(--text-secondary);
   font-size: 12px;
 }
+.theme-segments {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.theme-segments label {
+  position: relative;
+  cursor: pointer;
+}
+.theme-segments label + label {
+  border-inline-start: 1px solid var(--border);
+}
+.theme-segments span {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: clamp(8px, 1.5vw, 18px);
+  color: var(--text-secondary);
+  font-size: clamp(13px, 1.2vw, 16px);
+}
+.theme-segments label:first-of-type span {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+.theme-segments label:last-of-type span {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.theme-segments input:checked + span {
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--text);
+  font-weight: 650;
+}
+.theme-segments label:hover span {
+  background: var(--surface-muted);
+}
+.theme-segments input:focus-visible + span {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 .button {
   display: inline-flex;
   gap: 10px;

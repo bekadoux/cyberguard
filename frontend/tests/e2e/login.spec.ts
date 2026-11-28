@@ -242,15 +242,17 @@ test('supports system, dark and light themes with persistent preference', async 
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/login');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.getByLabel('Color theme').selectOption('light');
+  const theme = page.getByRole('group', { name: 'Color theme' });
+  await theme.getByText('Light', { exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.reload();
-  await expect(page.getByLabel('Color theme')).toHaveValue('light');
-  await page.getByLabel('Color theme').selectOption('system');
+  await expect(theme.getByRole('radio', { name: 'Light' })).toBeChecked();
+  await theme.getByRole('radio', { name: 'Light' }).press('ArrowLeft');
+  await expect(theme.getByRole('radio', { name: 'System' })).toBeChecked();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await page.getByLabel('Color theme').selectOption('dark');
+  await theme.getByText('Dark', { exact: true }).click();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
@@ -345,10 +347,9 @@ test('uses neutral charcoal surfaces rather than blue-tinted backgrounds in dark
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   for (const selector of [
     'body',
-    '.auth-story',
-    '.auth-story .brand-mark',
-    '.theme-select',
-    '.section-marker',
+    '.auth-header',
+    '.auth-footer',
+    '.theme-segments',
     '.input-wrap',
   ]) {
     const channels = await page
@@ -373,9 +374,12 @@ test('synchronizes a theme change made in another tab', async ({ page, context }
   const other = await context.newPage();
   await anonymous(other);
   await other.goto('/login');
-  await other.getByLabel('Color theme').selectOption('dark');
+  await other
+    .getByRole('group', { name: 'Color theme' })
+    .getByText('Dark', { exact: true })
+    .click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.getByLabel('Color theme')).toHaveValue('dark');
+  await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked();
   await other.close();
 });
 
@@ -399,7 +403,10 @@ test('works when preference storage is blocked', async ({ page }) => {
     };
   });
   await page.goto('/login');
-  await page.getByLabel('Color theme').selectOption('dark');
+  await page
+    .getByRole('group', { name: 'Color theme' })
+    .getByText('Dark', { exact: true })
+    .click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 });

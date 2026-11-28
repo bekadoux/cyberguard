@@ -1,12 +1,4 @@
-import {
-  AlertCircle,
-  ArrowRight,
-  Eye,
-  EyeOff,
-  KeyRound,
-  LoaderCircle,
-  UserRound,
-} from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router';
 import { ApiError } from '../../shared/api/client';
@@ -66,15 +58,34 @@ export function LoginPage() {
 
   if (status === 'authenticated') return <Navigate to="/" replace />;
 
+  const showForm = status !== 'checking' && status !== 'unavailable';
   return (
-    <AuthLayout>
-      {status === 'checking' || status === 'unavailable' ? (
+    <AuthLayout
+      aside={
+        showForm && (
+          <>
+            <section className="auth-context">
+              <h2>Security incident workspace</h2>
+              <p>
+                Report security incidents and follow your own reports. Your security team
+                investigates and resolves them.
+              </p>
+            </section>
+            <section>
+              <h2>Need help signing in?</h2>
+              <p>
+                Contact your company administrator for account access or password support.
+              </p>
+            </section>
+          </>
+        )
+      }
+    >
+      {!showForm ? (
         <SessionStatus />
       ) : (
         <section className="login-panel" aria-labelledby="login-heading">
-          <span className="section-marker" aria-hidden="true">
-            <KeyRound size={21} strokeWidth={1.7} />
-          </span>
+          <span className="eyebrow">SECURITY INCIDENT MANAGEMENT</span>
           <h1 id="login-heading">Welcome back</h1>
           <p className="login-intro">Sign in with your company account to continue.</p>
           <form noValidate onSubmit={(event) => void submit(event)} aria-busy={pending}>
@@ -99,7 +110,6 @@ export function LoginPage() {
             <div className="form-field">
               <label htmlFor="username">Username</label>
               <div className="input-wrap">
-                <UserRound size={18} aria-hidden="true" />
                 <input
                   id="username"
                   name="username"
@@ -110,7 +120,6 @@ export function LoginPage() {
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
-                  placeholder="Your company username"
                   required
                   disabled={pending}
                   aria-invalid={!!errors.username}
@@ -126,7 +135,6 @@ export function LoginPage() {
             <div className="form-field">
               <label htmlFor="password">Password</label>
               <div className="input-wrap">
-                <KeyRound size={18} aria-hidden="true" />
                 <input
                   id="password"
                   name="password"
@@ -135,7 +143,6 @@ export function LoginPage() {
                   onChange={(event) => setPassword(event.target.value)}
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
-                  placeholder="Enter your password"
                   required
                   disabled={pending}
                   onKeyUp={(event) => setCapsLock(event.getModifierState('CapsLock'))}
@@ -185,20 +192,12 @@ export function LoginPage() {
                   Signing in…
                 </>
               ) : (
-                <>
-                  Sign in <ArrowRight size={18} aria-hidden="true" />
-                </>
+                'Sign in'
               )}
             </button>
           </form>
           <div className="auth-switch">
-            New to CyberGuard? <Link to="/signup">Create an employee account</Link>
-          </div>
-          <div className="access-help">
-            <strong>Need help signing in?</strong>
-            <p>
-              Contact your company administrator for account access or password support.
-            </p>
+            <Link to="/signup">Create an employee account</Link>
           </div>
         </section>
       )}

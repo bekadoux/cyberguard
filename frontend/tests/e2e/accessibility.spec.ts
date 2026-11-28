@@ -3,9 +3,7 @@ import { expect, test } from '@playwright/test';
 
 for (const theme of ['light', 'dark'] as const) {
   test(`has no automated accessibility violations in ${theme} mode`, async ({ page }) => {
-    // Scan each palette via the system preference. Firefox 159's Ubuntu fallback
-    // crashes inside axe after changing a native select's selected option. Theme
-    // control interactions are covered separately; browser defaults/rules stay intact.
+    // Scan each palette through the system preference; theme controls are tested separately.
     await page.emulateMedia({ colorScheme: theme });
     await page.route('**/api/auth/me', (route) =>
       route.fulfill({
