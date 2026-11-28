@@ -295,7 +295,7 @@ test('shows staff severity and labels AI status on mobile for their own reports'
     }),
   );
   await page.goto('/incidents');
-  await expect(page.getByRole('heading', { name: 'Incident queue' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Analyst queue' })).toBeVisible();
   await expect(page.getByText('High', { exact: true })).toBeVisible();
   await expect(page.getByText('Reporter view', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Critical', { exact: true })).toBeVisible();

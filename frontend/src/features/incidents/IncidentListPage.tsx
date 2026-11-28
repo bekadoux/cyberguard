@@ -27,7 +27,7 @@ export function IncidentListPage() {
   const filters = readFilters(params);
   const list = useIncidentList(filters);
   const professional = user?.role === 'analyst' || user?.role === 'admin';
-  const title = professional ? 'Incident queue' : 'My incidents';
+  const title = professional ? 'Analyst queue' : 'My incidents';
   const filtered = !!(filters?.status || filters?.category);
   useEffect(() => {
     document.title = `${title} · CyberGuard`;
@@ -147,84 +147,126 @@ export function IncidentListPage() {
                     ? 'Try a different status or category, or clear your filters.'
                     : 'Reported incidents will appear here.'}
                 </p>
+                {filtered ? (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => setParams({})}
+                  >
+                    Reset filters
+                  </button>
+                ) : (
+                  !professional && (
+                    <Link className="button button-secondary" to="/incidents/new">
+                      Report your first incident
+                    </Link>
+                  )
+                )}
               </div>
             ) : (
               <div className="incident-table-wrap">
-                <table className="incident-table">
+                <table className="incident-table" role="table">
                   <caption className="sr-only">{title}, newest first</caption>
                   <thead>
-                    <tr>
+                    <tr role="row">
                       <th scope="col">Incident</th>
                       <th scope="col">Status</th>
+                      {professional && <th scope="col">Confirmed severity</th>}
                       <th scope="col">Category</th>
-                      {professional && <th scope="col">Severity</th>}
                       {professional && <th scope="col">AI assessment</th>}
-                      <th scope="col">Reported</th>
+                      <th scope="col">{professional ? 'Reported' : 'Last updated'}</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {list.incidents.map((incident) => (
-                      <tr key={incident.id}>
-                        <td>
-                          <Link
-                            className="incident-title text-preserved"
-                            to={`/incidents/${incident.id}`}
-                            state={{ listSearch: params.toString() }}
-                          >
-                            {incident.title}
-                          </Link>
-                          <span className="incident-reference">
-                            {incident.id.slice(0, 8)}
-                            {professional && incident.reporter_id === user?.id
-                              ? ' · Reported by you'
-                              : ''}
-                          </span>
-                        </td>
-                        <td>
-                          <IncidentStatusBadge status={incident.status} />
-                        </td>
-                        <td>
-                          {incident.category ? (
-                            categoryLabels[incident.category]
-                          ) : (
-                            <span className="muted">Not assessed</span>
+                  <tbody role="rowgroup">
+                    {list.incidents.map((incident) => {
+                      const date = professional
+                        ? incident.created_at
+                        : incident.updated_at;
+                      return (
+                        <tr key={incident.id} role="row">
+                          <td role="cell">
+                            <Link
+                              className="incident-title text-preserved"
+                              to={`/incidents/${incident.id}`}
+                              state={{ listSearch: params.toString() }}
+                            >
+                              {incident.title}
+                            </Link>
+                            <span className="incident-reference">
+                              {incident.id.slice(0, 8)}
+                              {professional && incident.reporter_id === user?.id
+                                ? ' · Reported by you'
+                                : ''}
+                            </span>
+                          </td>
+                          <td role="cell">
+                            <span className="incident-cell-label" aria-hidden="true">
+                              Status:
+                            </span>
+                            <IncidentStatusBadge
+                              status={incident.status}
+                              reporter={!professional}
+                            />
+                          </td>
+                          {professional && (
+                            <td role="cell">
+                              <span className="incident-cell-label" aria-hidden="true">
+                                Confirmed severity:
+                              </span>{' '}
+                              {incident.severity ? (
+                                <span
+                                  className={`severity-value severity-${incident.severity}`}
+                                >
+                                  {severityLabels[incident.severity]}
+                                </span>
+                              ) : (
+                                <span className="muted">Not assessed</span>
+                              )}
+                            </td>
                           )}
-                        </td>
-                        {professional && (
-                          <td>
-                            {incident.severity ? (
-                              severityLabels[incident.severity]
+                          <td role="cell">
+                            <span className="incident-cell-label" aria-hidden="true">
+                              Category:
+                            </span>{' '}
+                            {incident.category ? (
+                              categoryLabels[incident.category]
                             ) : (
                               <span className="muted">Not assessed</span>
                             )}
                           </td>
-                        )}
-                        {professional && (
-                          <td>
-                            <span
-                              className="incident-assessment-label"
-                              aria-hidden="true"
-                            >
-                              AI assessment:
+                          {professional && (
+                            <td role="cell">
+                              <span className="incident-cell-label" aria-hidden="true">
+                                AI assessment:
+                              </span>{' '}
+                              {incident.ai_assessment_status ? (
+                                <span className="incident-status queue-assessment">
+                                  {assessmentStatusLabels[incident.ai_assessment_status]}
+                                </span>
+                              ) : (
+                                <span className="muted">
+                                  {incident.ai_assessment_status === null
+                                    ? 'No assessment'
+                                    : 'Unavailable'}
+                                </span>
+                              )}
+                            </td>
+                          )}
+                          <td role="cell">
+                            <span className="incident-cell-label" aria-hidden="true">
+                              {professional ? 'Reported:' : 'Last updated:'}
                             </span>{' '}
-                            {incident.ai_assessment_status === null
-                              ? 'No assessment'
-                              : incident.ai_assessment_status
-                                ? assessmentStatusLabels[incident.ai_assessment_status]
-                                : 'Unavailable'}
+                            <time dateTime={date}>
+                              {new Date(date).toLocaleDateString(undefined, {
+                                year: 'numeric',
+                                month: 'short',
+                                day: 'numeric',
+                              })}
+                            </time>
                           </td>
-                        )}
-                        <td>
-                          <time dateTime={incident.created_at}>
-                            {new Date(incident.created_at).toLocaleDateString(undefined, {
-                              year: 'numeric',
-                              month: 'short',
-                              day: 'numeric',
-                            })}
-                          </time>
-                        </td>
-                      </tr>
-                    ))}
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

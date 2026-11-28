@@ -1,9 +1,12 @@
+.incident-list-panel {
+  container-type: inline-size;
+}
 .incident-filters {
   display: flex;
   align-items: flex-end;
   flex-wrap: wrap;
-  gap: 16px;
-  padding: 20px 24px;
+  gap: 12px;
+  padding: 14px 18px;
   border-bottom: 1px solid var(--border-subtle);
 }
 .filter-label {
@@ -22,7 +25,7 @@
   min-width: 160px;
 }
 .incident-filters select {
-  min-height: 42px;
+  min-height: 44px;
   padding: 10px 30px 10px 12px;
   color: var(--text);
   background: var(--surface);
@@ -32,7 +35,7 @@
   max-width: 260px;
 }
 .incident-filters .button {
-  min-height: 42px;
+  min-height: 44px;
   padding: 10px 12px;
   font-size: 12px;
 }
@@ -54,16 +57,20 @@
   color: var(--text-secondary);
   background: var(--surface-muted);
   font-weight: 600;
-  padding: 15px 24px;
+  padding: 12px 14px;
 }
 .incident-table td {
-  padding: 20px 24px;
+  padding: 12px 14px;
   border-top: 1px solid var(--border-subtle);
   vertical-align: middle;
 }
 .incident-table td:first-child {
-  width: 42%;
-  min-width: 200px;
+  width: 34%;
+  min-width: 150px;
+}
+.incident-table tbody tr:hover,
+.incident-table tbody tr:focus-within {
+  background: var(--surface-muted);
 }
 .incident-table td:last-child {
   white-space: nowrap;
@@ -73,8 +80,9 @@
   display: block;
   font-weight: 600;
   line-height: 1.6;
-  color: var(--text);
-  text-decoration: none;
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 .incident-title:hover {
   color: var(--accent);
@@ -86,8 +94,32 @@
   font-size: 11px;
   margin-top: 5px;
 }
-.incident-assessment-label {
+.incident-cell-label {
   display: none;
+}
+
+.severity-value::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: var(--severity-marker);
+}
+.severity-low {
+  --severity-marker: var(--success);
+}
+.severity-medium {
+  --severity-marker: var(--warning);
+}
+.severity-high,
+.severity-critical {
+  --severity-marker: var(--danger);
+}
+.incident-status.queue-assessment {
+  background: var(--advisory-surface);
+  color: var(--advisory);
 }
 
 .back-link {
@@ -434,6 +466,15 @@
   color: var(--accent);
   background: var(--accent-subtle);
 }
+.status-awaiting_reporter {
+  color: var(--warning);
+  background: var(--warning-surface);
+}
+.status-resolved,
+.status-closed {
+  color: var(--success);
+  background: var(--success-surface);
+}
 .muted {
   color: var(--text-muted);
 }
@@ -454,7 +495,7 @@
 .incident-more-error {
   margin: 0 24px 20px;
 }
-@media (max-width: 760px) {
+@container (max-width: 680px) {
   .incident-filters {
     padding: 18px;
     gap: 14px;
@@ -490,10 +531,10 @@
     display: block;
   }
   .incident-table tr {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding: 20px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 14px;
+    padding: 16px;
     border-bottom: 1px solid var(--border-subtle);
   }
   .incident-table tr:last-child {
@@ -502,25 +543,26 @@
   .incident-table td {
     border: 0;
     padding: 0;
+    font-size: 13px;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .incident-table td:first-child {
-    width: 100%;
-    min-width: 0;
+    grid-column: 1 / -1;
+    width: auto;
   }
-  .incident-table td:nth-child(3),
-  .incident-table td:nth-child(4) {
-    font-size: 12px;
-  }
-  .incident-assessment-label {
-    display: inline;
+  .incident-cell-label {
+    display: block;
+    margin-bottom: 3px;
     color: var(--text-secondary);
+    font-size: 11px;
     font-weight: 600;
   }
-  .incident-table td:last-child {
-    font-size: 12px;
-    width: 100%;
+  .incident-table .incident-title {
+    padding-block: 6px;
   }
   .incident-list-footer {
+    flex-wrap: wrap;
     padding: 16px 20px;
   }
 }

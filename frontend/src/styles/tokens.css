@@ -25,6 +25,12 @@
   --danger: #a52c32;
   --danger-surface: #fff2f2;
   --danger-border: #eab7ba;
+  --warning: #754300;
+  --warning-surface: #fff3da;
+  --success: #256040;
+  --success-surface: #e5f4e9;
+  --advisory: #5c408b;
+  --advisory-surface: #f0e9ff;
   --radius: 8px;
 }
 
@@ -45,4 +51,10 @@
   --danger: #ffb7bc;
   --danger-surface: #2a1d1f;
   --danger-border: #82505b;
+  --warning: #ffcf87;
+  --warning-surface: #392c1b;
+  --success: #94deb5;
+  --success-surface: #20342c;
+  --advisory: #d7c1ff;
+  --advisory-surface: #302642;
 }
