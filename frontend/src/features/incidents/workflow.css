@@ -82,10 +82,22 @@
 }
 .unread-indicator {
   display: inline-block;
-  margin-left: 10px;
-  font-size: 11px;
+  margin-inline-start: 8px;
+  padding: 3px 7px;
+  border-radius: var(--radius);
+  background: var(--accent-subtle);
+  font-size: 12px;
   font-weight: 650;
   color: var(--accent);
+}
+.notification-event {
+  text-transform: capitalize;
+}
+.notification-panel time {
+  font-size: 13px;
+}
+.notification-panel li > p {
+  margin-block: 8px 12px;
 }
 @media (max-width: 720px) {
   .workflow-pair {
