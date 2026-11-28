@@ -135,8 +135,11 @@
 .report-incident-link {
   flex-shrink: 0;
 }
+.report-page {
+  max-width: 850px;
+}
 .report-form {
-  padding: 28px;
+  padding: clamp(18px, 3vw, 30px);
   min-width: 0;
 }
 .report-field {
@@ -146,7 +149,7 @@
 }
 .report-field > label,
 .report-label > label {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
 }
 .report-label {
@@ -202,6 +205,7 @@
 }
 .report-actions {
   display: flex;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 12px;
 }
@@ -211,22 +215,31 @@
   line-height: 1.7;
   margin-top: 20px;
 }
+.report-guidance {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 24px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-subtle);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-subtle);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.report-guidance > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.report-guidance h2 {
+  font-size: inherit;
+}
 .report-guidance ul {
-  margin: 0 0 24px;
-  padding-left: 18px;
+  margin: 6px 0 0;
+  padding-inline-start: 18px;
   color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.9;
-}
-.report-guidance li + li {
-  margin-top: 12px;
-}
-.report-guidance p {
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-.report-guidance p + p {
-  margin-top: 16px;
 }
 .submission-error {
   margin-bottom: 28px;
@@ -262,9 +275,6 @@
   border-color: var(--border-subtle);
 }
 @media (max-width: 760px) {
-  .report-form {
-    padding: 22px;
-  }
   .report-field > input,
   .report-field > textarea {
     font-size: 16px;
