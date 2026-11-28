@@ -110,7 +110,7 @@ try {
     await page.getByRole('heading', { name: 'You’re signed in.' }).waitFor();
     await page.reload();
     await page.getByRole('heading', { name: 'You’re signed in.' }).waitFor();
-    await page.getByRole('link', { name: 'Incidents', exact: true }).click();
+    await page.getByRole('link', { name: 'My incidents', exact: true }).click();
   }
   check('submitting report');
   await page.getByRole('link', { name: 'Report an incident', exact: true }).click();

@@ -10,6 +10,7 @@ import './workspace.css';
 
 export function WorkspaceLayout() {
   const { user, pending, logout } = useAuth();
+  const incidentsLabel = user?.role === 'employee' ? 'My incidents' : 'Analyst queue';
   const [error, setError] = useState<string | null>(null);
   async function signOut() {
     setError(null);
@@ -25,27 +26,10 @@ export function WorkspaceLayout() {
         Skip to content
       </a>
       <header className="workspace-header">
-        <Brand />
-        <nav aria-label="Workspace" className="workspace-nav">
-          <NavLink to="/incidents">
-            <ClipboardList size={17} aria-hidden="true" />
-            Incidents
-          </NavLink>
-          <NavLink to="/notifications">
-            <Bell size={17} aria-hidden="true" />
-            Notifications
-          </NavLink>
-          {user?.role === 'admin' && (
-            <NavLink to="/admin">
-              <ShieldCheck size={17} aria-hidden="true" />
-              Admin
-            </NavLink>
-          )}
-          <NavLink to="/account">
-            <UserRound size={17} aria-hidden="true" />
-            Account
-          </NavLink>
-        </nav>
+        <div className="workspace-brand">
+          <Brand />
+        </div>
+        <span className="workspace-context">Workplace security</span>
         <div className="workspace-tools">
           {user && (
             <div className="workspace-identity">
@@ -66,6 +50,26 @@ export function WorkspaceLayout() {
           </button>
         </div>
       </header>
+      <nav aria-label="Workspace" className="workspace-nav">
+        <NavLink to="/incidents">
+          <ClipboardList size={19} aria-hidden="true" />
+          {incidentsLabel}
+        </NavLink>
+        <NavLink to="/notifications">
+          <Bell size={19} aria-hidden="true" />
+          Notifications
+        </NavLink>
+        {user?.role === 'admin' && (
+          <NavLink to="/admin">
+            <ShieldCheck size={19} aria-hidden="true" />
+            Admin
+          </NavLink>
+        )}
+        <NavLink to="/account">
+          <UserRound size={19} aria-hidden="true" />
+          Account
+        </NavLink>
+      </nav>
       <main id="workspace-main" className="workspace-main" tabIndex={-1}>
         {error && (
           <p className="notice notice-error workspace-alert" role="alert">
@@ -74,9 +78,7 @@ export function WorkspaceLayout() {
         )}
         <Outlet />
       </main>
-      <footer className="workspace-footer">
-        CyberGuard <span aria-hidden="true">·</span> Company security, connected.
-      </footer>
+      <footer className="workspace-footer">Internal use only</footer>
     </div>
   );
 }
