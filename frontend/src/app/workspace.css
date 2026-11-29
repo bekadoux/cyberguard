@@ -47,7 +47,7 @@
   gap: 10px;
   min-height: 44px;
   padding: 10px 12px;
-  border-inline-start: 3px solid transparent;
+  border: 1px solid transparent;
   border-radius: var(--radius);
   color: var(--text-muted);
   font-size: 14px;
@@ -61,7 +61,7 @@
   background: var(--surface-hover);
 }
 .workspace-nav a.active {
-  border-inline-start-color: var(--primary);
+  border-color: var(--primary);
   background: var(--primary-soft);
   color: var(--primary-text);
 }
@@ -226,12 +226,7 @@
   .workspace-nav a {
     justify-content: center;
     padding-inline: 6px;
-    border-inline-start: 0;
-    border-bottom: 2px solid transparent;
     text-align: center;
-  }
-  .workspace-nav a.active {
-    border-bottom-color: var(--primary);
   }
   .workspace-main {
     padding-top: 28px;

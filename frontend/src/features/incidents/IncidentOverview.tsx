@@ -26,7 +26,10 @@ export function IncidentOverview({
           <FileText size={18} aria-hidden="true" /> Original report
         </h2>
         <p className="incident-report-by muted">
-          Reported by {reporter ? 'you' : `User ${incident.reporter_id.slice(0, 8)}`}
+          Reported by{' '}
+          {reporter
+            ? 'you'
+            : (incident.reporter_username ?? `User ${incident.reporter_id.slice(0, 8)}`)}
         </p>
         <p className="text-preserved incident-description">{incident.description}</p>
         <div className="incident-reported-system">
@@ -109,7 +112,15 @@ export function IncidentOverview({
   );
 }
 
-function CopyableIdentifier({ label, value }: { label: string; value: string }) {
+function CopyableIdentifier({
+  label,
+  value,
+  name,
+}: {
+  label: string;
+  value: string;
+  name?: string;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [feedback, setFeedback] = useState('');
 
@@ -131,7 +142,10 @@ function CopyableIdentifier({ label, value }: { label: string; value: string }) 
   return (
     <div className="incident-id-field">
       <label>
-        {label}
+        <span className="incident-id-caption">
+          <span>{label}</span>
+          {name && <strong>{name}</strong>}
+        </span>
         <input ref={input} readOnly value={value} />
       </label>
       <button
@@ -147,18 +161,36 @@ function CopyableIdentifier({ label, value }: { label: string; value: string }) 
   );
 }
 
-export function IncidentTechnicalDetails({ incident }: { incident: IncidentDetail }) {
+export function IncidentDetails({
+  incident,
+  reporterName,
+  assignment,
+}: {
+  incident: IncidentDetail;
+  reporterName: string;
+  assignment: string;
+}) {
   return (
-    <details className="panel detail-panel incident-technical">
-      <summary>Technical details</summary>
-      <CopyableIdentifier label="Incident ID" value={incident.id} />
-      <CopyableIdentifier label="Reporter ID" value={incident.reporter_id} />
-      {incident.assigned_analyst && (
+    <section
+      className="panel detail-panel incident-identifiers"
+      aria-labelledby="incident-details-heading"
+    >
+      <details open>
+        <summary id="incident-details-heading">Details</summary>
+        <CopyableIdentifier label="Incident ID" value={incident.id} />
         <CopyableIdentifier
-          label="Assigned analyst ID"
-          value={incident.assigned_analyst.id}
+          label="Reporter ID"
+          value={incident.reporter_id}
+          name={reporterName}
         />
-      )}
-    </details>
+        {incident.assigned_analyst && (
+          <CopyableIdentifier
+            label="Assigned analyst ID"
+            value={incident.assigned_analyst.id}
+            name={assignment}
+          />
+        )}
+      </details>
+    </section>
   );
 }

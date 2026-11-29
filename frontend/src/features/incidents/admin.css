@@ -11,14 +11,15 @@
   align-items: center;
   min-height: 44px;
   padding-inline: 12px;
-  border-bottom: 3px solid transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   color: var(--text-muted);
   font-weight: 600;
   text-decoration: none;
 }
 
 .admin-nav a[aria-current='page'] {
-  border-bottom-color: var(--primary);
+  border-color: var(--primary);
   background: var(--primary-soft);
   color: var(--primary-text);
 }

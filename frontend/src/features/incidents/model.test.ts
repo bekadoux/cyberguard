@@ -79,6 +79,7 @@ describe('incident detail contract', () => {
       ...detail,
       description: '  Original\n\nŽiadne údaje 🔒  ',
       resolution_note: 'Full resolution\nSecond line',
+      reporter_username: 'employee_a',
     };
     expect(parseDetail({ incident: original })).toEqual(original);
   });
@@ -98,6 +99,7 @@ describe('incident detail contract', () => {
     { ...detail, assigned_analyst: undefined },
     { ...detail, assigned_analyst_id: analyst.id },
     { ...detail, resolution_note: 17 },
+    { ...detail, reporter_username: 17 },
   ])('rejects incomplete detail instead of partially rendering it', (incident) => {
     expect(() => parseDetail({ incident })).toThrow('invalid_response');
   });

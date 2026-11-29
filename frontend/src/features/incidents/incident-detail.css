@@ -110,7 +110,7 @@
   align-items: center;
   min-height: 44px;
   padding: 6px clamp(8px, 1.6vw, 16px);
-  border-bottom: 2px solid transparent;
+  border: 1px solid transparent;
   border-radius: var(--radius);
   color: var(--text-muted);
   font-size: 13px;
@@ -123,7 +123,7 @@
 }
 
 .incident-tabs a[aria-current='page'] {
-  border-bottom-color: var(--primary);
+  border-color: var(--primary);
   background: var(--primary-soft);
   color: var(--primary-text);
 }
@@ -132,13 +132,13 @@
   display: grid;
   grid-template:
     'content actions' auto
-    'content technical' 1fr / minmax(0, 7fr) minmax(15rem, 3fr);
+    'content details' 1fr / minmax(0, 7fr) minmax(15rem, 3fr);
   align-items: start;
   gap: 16px;
 }
 
 .incident-workspace:not(:has(> .incident-action-center)) {
-  grid-template: 'content technical' / minmax(0, 7fr) minmax(15rem, 3fr);
+  grid-template: 'content details' / minmax(0, 7fr) minmax(15rem, 3fr);
 }
 
 .incident-content {
@@ -281,7 +281,10 @@
 }
 
 .incident-detail .incident-composer[data-visibility='internal'] {
-  border-top: 2px solid var(--primary);
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
 }
 
 .incident-action-center > .notice {
@@ -308,7 +311,7 @@
 }
 
 .incident-disclosure summary,
-.incident-technical summary {
+.incident-identifiers summary {
   align-content: center;
   min-height: 44px;
   font-size: 14px;
@@ -316,13 +319,12 @@
   cursor: pointer;
 }
 
-.incident-detail .incident-technical {
-  grid-area: technical;
-  padding-block: 4px;
+.incident-identifiers {
+  grid-area: details;
 }
 
-.incident-detail .incident-technical[open] {
-  padding-bottom: 16px;
+.incident-identifiers summary {
+  font-size: 16px;
 }
 
 .incident-id-field {
@@ -330,7 +332,22 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: 4px 8px;
-  margin-top: 8px;
+}
+
+.incident-id-field + .incident-id-field {
+  margin-top: 12px;
+}
+
+.incident-id-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  overflow-wrap: anywhere;
+}
+
+.incident-id-caption strong {
+  color: var(--text);
 }
 
 .incident-id-field p {
@@ -362,7 +379,6 @@
   overflow: auto;
   overscroll-behavior: contain;
   border: 0;
-  border-inline-start: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
 }
@@ -404,16 +420,15 @@
 
 @media (max-width: 1050px) {
   .incident-workspace {
-    grid-template: 'actions' 'content' 'technical' / minmax(0, 1fr);
+    grid-template: 'actions' 'content' 'details' / minmax(0, 1fr);
   }
 
   .incident-workspace:not(:has(> .incident-action-center)) {
-    grid-template: 'content' 'technical' / minmax(0, 1fr);
+    grid-template: 'content' 'details' / minmax(0, 1fr);
   }
 
   .incident-action-sheet {
     width: 100%;
-    border: 0;
   }
 
   .incident-action-list {

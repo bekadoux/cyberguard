@@ -771,6 +771,42 @@ for (const role of ['analyst', 'admin'] as const) {
   });
 }
 
+test('shows both names and copyable IDs in the open incident Details panel', async ({
+  page,
+}) => {
+  await identity(page, analyst);
+  await page.route(`**/api/incidents/${first.id}`, (route) =>
+    route.fulfill({
+      json: {
+        incident: {
+          ...detail,
+          reporter_username: employee.username,
+          assigned_analyst_id: analyst.id,
+          assigned_analyst: analyst,
+        },
+      },
+    }),
+  );
+  await page.goto(`/incidents/${first.id}`);
+  const details = page.getByRole('region', { name: 'Details', exact: true });
+  const reporterID = details.getByRole('textbox', {
+    name: `Reporter ID ${employee.username}`,
+  });
+  const analystID = details.getByRole('textbox', {
+    name: `Assigned analyst ID ${analyst.username}`,
+  });
+  await expect(reporterID).toBeVisible();
+  await expect(reporterID).toHaveValue(employee.id);
+  await expect(analystID).toBeVisible();
+  await expect(analystID).toHaveValue(analyst.id);
+  await expect(details.getByRole('button', { name: 'Copy Reporter ID' })).toBeVisible();
+  await expect(
+    details.getByRole('button', { name: 'Copy Assigned analyst ID' }),
+  ).toBeVisible();
+  await details.getByText('Details', { exact: true }).click();
+  await expect(reporterID).toBeHidden();
+});
+
 test('uses the same concealed not-found state for invalid and inaccessible IDs', async ({
   page,
 }) => {

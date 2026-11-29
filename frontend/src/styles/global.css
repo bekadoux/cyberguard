@@ -128,9 +128,10 @@ button svg {
 }
 .theme-segments {
   display: flex;
+  gap: 2px;
   min-width: 0;
   margin: 0;
-  padding: 0;
+  padding: 2px;
   border: 1px solid var(--control-border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -139,29 +140,22 @@ button svg {
   position: relative;
   cursor: pointer;
 }
-.theme-segments label + label {
-  border-inline-start: 1px solid var(--border);
-}
 .theme-segments span {
   display: grid;
   place-items: center;
   min-width: 44px;
   min-height: 44px;
   padding-inline: clamp(8px, 1.5vw, 18px);
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius) - 2px);
   color: var(--text-muted);
   font-size: clamp(13px, 1.2vw, 16px);
-}
-.theme-segments label:first-of-type span {
-  border-radius: var(--radius) 0 0 var(--radius);
-}
-.theme-segments label:last-of-type span {
-  border-radius: 0 var(--radius) var(--radius) 0;
 }
 .theme-segments label:hover span {
   background: var(--surface-hover);
 }
 .theme-segments input:checked + span {
-  box-shadow: inset 0 0 0 1px var(--primary);
+  border-color: var(--primary);
   background: var(--primary-soft);
   color: var(--primary-text);
   font-weight: 650;

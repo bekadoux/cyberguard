@@ -362,7 +362,7 @@
 .assessment-panel .assessment-advisory {
   margin-bottom: 20px;
   padding: 12px 14px;
-  border-inline-start: 3px solid var(--control-border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-raised);
   color: var(--text-muted);

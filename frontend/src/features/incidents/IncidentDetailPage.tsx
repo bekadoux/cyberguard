@@ -6,7 +6,7 @@ import { useAuth } from '../auth/use-auth';
 import { AssessmentPanel } from './AssessmentPanel';
 import { IncidentAuditHistory } from './IncidentAuditHistory';
 import { IncidentDiscussion } from './IncidentDiscussion';
-import { IncidentOverview, IncidentTechnicalDetails } from './IncidentOverview';
+import { IncidentDetails, IncidentOverview } from './IncidentOverview';
 import { IncidentSeverityBadge } from './IncidentSeverityBadge';
 import { IncidentStatusBadge } from './IncidentStatusBadge';
 import { IncidentTimeline } from './IncidentTimeline';
@@ -298,7 +298,15 @@ function ScopedDetail({ id }: { id: string }) {
                 </div>
               </IncidentPanel>
             </div>
-            <IncidentTechnicalDetails incident={incident} />
+            <IncidentDetails
+              incident={incident}
+              reporterName={
+                incident.reporter_username ??
+                (reporter ? user?.username : undefined) ??
+                'Reporter account unavailable'
+              }
+              assignment={assignment}
+            />
           </div>
         </>
       )}
