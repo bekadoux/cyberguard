@@ -101,7 +101,7 @@ function ResetPasswordForm({
         onChange={setPassword}
       />
       <div className="workflow-actions">
-        <button type="submit" className="button button-primary" disabled={disabled}>
+        <button type="submit" className="button button-danger" disabled={disabled}>
           Confirm password reset
         </button>
         <button type="button" className="button button-secondary" onClick={onCancel}>
@@ -179,7 +179,7 @@ function AccountActions({
         </label>
         <button
           type="button"
-          className="button button-secondary"
+          className={`button ${account.is_blocked ? 'button-secondary' : 'button-danger'}`}
           disabled={busy || isSelf || isOwner}
           onClick={() => {
             if (window.confirm(`${statusAction} ${account.username}?`))
@@ -348,7 +348,7 @@ export function AdminPage() {
         </p>
       )}
       {success && (
-        <p role="status" className="notice">
+        <p role="status" className="notice notice-success">
           {success}
         </p>
       )}

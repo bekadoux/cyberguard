@@ -21,11 +21,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const media = matchMedia('(prefers-color-scheme: dark)');
     const apply = () => {
       const dark = preference === 'dark' || (preference === 'system' && media.matches);
-      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-      document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+      const root = document.documentElement;
+      root.dataset.theme = dark ? 'dark' : 'light';
+      root.style.colorScheme = dark ? 'dark' : 'light';
       document
         .querySelector('meta[name="theme-color"]')
-        ?.setAttribute('content', dark ? '#101010' : '#f5f7fa');
+        ?.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg').trim());
     };
     apply();
     media.addEventListener('change', apply);

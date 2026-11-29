@@ -3,9 +3,10 @@ import { useEffect } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { ApiError } from '../../shared/api/client';
 import { useAuth } from '../auth/use-auth';
+import { IncidentSeverityBadge } from './IncidentSeverityBadge';
 import { IncidentStatusBadge } from './IncidentStatusBadge';
 import { incidentErrorMessage } from './messages';
-import { categoryLabels, incidentListBackLink, isRecord, severityLabels } from './model';
+import { categoryLabels, incidentListBackLink, isRecord } from './model';
 import { useIncidentDetail } from './use-incident-detail';
 import { AssessmentPanel } from './AssessmentPanel';
 import { IncidentWorkflow } from './IncidentWorkflow';
@@ -126,7 +127,7 @@ function ScopedDetail({ id }: { id: string }) {
             </div>
           )}
           {isRecord(location.state) && location.state.created === true && (
-            <p className="notice submission-success" role="status">
+            <p className="notice notice-success submission-success" role="status">
               Incident submitted. Your report has been saved.
             </p>
           )}
@@ -140,11 +141,20 @@ function ScopedDetail({ id }: { id: string }) {
                   {dateTime(incident.created_at)}
                 </time>
               </p>
+              <div className="incident-heading-badges">
+                <IncidentStatusBadge
+                  status={incident.status}
+                  reporter={!professional && reporter}
+                />
+                {professional &&
+                  Object.hasOwn(incident, 'severity') &&
+                  (incident.severity ? (
+                    <IncidentSeverityBadge severity={incident.severity} />
+                  ) : (
+                    <span className="muted">Severity: Not assessed</span>
+                  ))}
+              </div>
             </div>
-            <IncidentStatusBadge
-              status={incident.status}
-              reporter={!professional && reporter}
-            />
           </div>
           {(professional || awaitingReply || reviewResolution) && (
             <section
@@ -234,16 +244,6 @@ function ScopedDetail({ id }: { id: string }) {
                         : 'Not assessed'}
                     </dd>
                   </div>
-                  {professional && Object.hasOwn(incident, 'severity') && (
-                    <div>
-                      <dt>Severity</dt>
-                      <dd>
-                        {incident.severity
-                          ? severityLabels[incident.severity]
-                          : 'Not assessed'}
-                      </dd>
-                    </div>
-                  )}
                   {!showAssignmentInSummary && (
                     <div>
                       <dt>Assigned analyst</dt>

@@ -7,7 +7,7 @@
   flex-wrap: wrap;
   gap: 12px;
   padding: 14px 18px;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border);
 }
 .incident-filter-controls {
   display: flex;
@@ -21,15 +21,15 @@
 .incident-filter-count {
   padding: 2px 6px;
   border-radius: var(--radius);
-  background: var(--accent-subtle);
-  color: var(--accent);
+  background: var(--primary-soft);
+  color: var(--primary-text);
 }
 .filter-label {
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   padding-bottom: 13px;
 }
 .incident-filter {
@@ -44,10 +44,15 @@
   padding: 10px 30px 10px 12px;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius);
   font-size: 13px;
   max-width: 260px;
+}
+.incident-filters select:has(option:checked:not([value=''])) {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary-text);
 }
 .incident-filters .button {
   min-height: 44px;
@@ -69,14 +74,14 @@
 .incident-table th {
   font-size: 11px;
   letter-spacing: 0.3px;
-  color: var(--text-secondary);
-  background: var(--surface-muted);
+  color: var(--text-muted);
+  background: var(--surface-raised);
   font-weight: 600;
   padding: 12px 14px;
 }
 .incident-table td {
   padding: 12px 14px;
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--border);
   vertical-align: middle;
 }
 .incident-table td:first-child {
@@ -85,23 +90,22 @@
 }
 .incident-table tbody tr:hover,
 .incident-table tbody tr:focus-within {
-  background: var(--surface-muted);
+  background: var(--surface-hover);
 }
 .incident-table td:last-child {
   white-space: nowrap;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 .incident-title {
   display: block;
   font-weight: 600;
   line-height: 1.6;
-  color: var(--accent);
+  color: var(--text);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
 .incident-title:hover {
-  color: var(--accent);
-  text-decoration: underline;
+  color: var(--primary-text);
 }
 .incident-reference {
   display: block;
@@ -111,30 +115,6 @@
 }
 .incident-cell-label {
   display: none;
-}
-
-.severity-value::before {
-  content: '';
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-inline-end: 6px;
-  border-radius: 50%;
-  background: var(--severity-marker);
-}
-.severity-low {
-  --severity-marker: var(--success);
-}
-.severity-medium {
-  --severity-marker: var(--warning);
-}
-.severity-high,
-.severity-critical {
-  --severity-marker: var(--danger);
-}
-.incident-status.queue-assessment {
-  background: var(--advisory-surface);
-  color: var(--advisory);
 }
 
 .back-link {
@@ -177,7 +157,7 @@
   font-size: 11px;
 }
 .report-hint {
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: 12px;
   line-height: 1.7;
 }
@@ -188,7 +168,7 @@
   min-height: 48px;
   padding: 12px 14px;
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius);
   background: var(--surface);
   font-size: 14px;
@@ -213,7 +193,7 @@
   color: var(--danger);
 }
 .submission-review {
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: 12px;
   line-height: 1.8;
   margin-bottom: 20px;
@@ -236,17 +216,16 @@
   gap: 10px;
   margin-bottom: 24px;
   padding: 14px 16px;
-  border: 1px solid var(--border-subtle);
-  border-inline-start: 3px solid var(--accent);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--accent-subtle);
+  background: var(--surface-raised);
   font-size: 14px;
   line-height: 1.55;
 }
 .report-guidance > svg {
   flex-shrink: 0;
   margin-top: 2px;
-  color: var(--accent);
+  color: var(--text-muted);
 }
 .report-guidance h2 {
   font-size: inherit;
@@ -254,7 +233,7 @@
 .report-guidance ul {
   margin: 6px 0 0;
   padding-inline-start: 18px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 .submission-error {
   margin-bottom: 28px;
@@ -281,13 +260,10 @@
   width: 18px;
   height: 18px;
   flex-shrink: 0;
-  accent-color: var(--accent);
+  accent-color: var(--primary);
 }
 .submission-success {
   margin-bottom: 24px;
-  color: var(--accent);
-  background: var(--accent-subtle);
-  border-color: var(--border-subtle);
 }
 @media (max-width: 760px) {
   .report-field > input,
@@ -300,6 +276,14 @@
 }
 .back-link:hover {
   text-decoration: underline;
+}
+.incident-heading-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 12px;
 }
 .incident-detail-grid {
   display: grid;
@@ -336,7 +320,7 @@
   gap: 12px;
   margin-bottom: 20px;
   padding: 14px 18px;
-  border-inline-start: 3px solid var(--accent);
+  border-inline-start: 3px solid var(--primary);
 }
 .incident-next-action > div {
   min-width: 0;
@@ -344,7 +328,7 @@
 }
 .incident-next-action p {
   margin-top: 4px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: 14px;
 }
 .incident-next-links {
@@ -373,10 +357,10 @@
 }
 .incident-timeline li {
   position: relative;
-  border-inline-start: 2px solid var(--border-subtle);
+  border-inline-start: 2px solid var(--border);
   margin-inline-start: 5px;
   padding: 0 0 12px 16px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -389,7 +373,7 @@
   height: 10px;
   border: 2px solid var(--surface);
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--text-muted);
 }
 .incident-timeline li:first-child {
   color: var(--text);
@@ -482,10 +466,10 @@
 .assessment-panel .assessment-advisory {
   margin-bottom: 20px;
   padding: 12px 14px;
-  border-inline-start: 3px solid var(--advisory);
+  border-inline-start: 3px solid var(--control-border);
   border-radius: var(--radius);
-  background: var(--advisory-surface);
-  color: var(--advisory);
+  background: var(--surface-raised);
+  color: var(--text-muted);
   font-size: 13px;
 }
 .assessment-state {
@@ -496,15 +480,13 @@
   margin: 18px 0;
 }
 .assessment-state > span:last-child {
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: 12px;
 }
 .assessment-panel .assessment-fixture {
   display: block;
   margin: 20px 0;
-  background: var(--accent-subtle);
-  color: var(--accent);
-  border-color: var(--border);
+  background: var(--surface-raised);
 }
 .assessment-fixture strong {
   display: block;
@@ -530,7 +512,7 @@
 }
 .assessment-signals dt {
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   margin-bottom: 7px;
 }
 .assessment-signals dd {
@@ -549,7 +531,7 @@
 }
 .assessment-panel .assessment-disclaimer {
   margin-top: 24px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: 12px;
 }
 .assessment-panel .assessment-time {
@@ -582,31 +564,45 @@
     grid-area: metadata;
   }
 }
-.incident-status {
+.incident-status,
+.severity-badge {
   display: inline-flex;
-  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   padding: 5px 8px;
-  background: var(--surface-muted);
   font-size: 11px;
   font-weight: 550;
   white-space: nowrap;
-  color: var(--text-secondary);
+  background: var(--status-neutral-surface);
+  color: var(--status-neutral);
 }
 .status-submitted,
-.status-investigating,
-.status-triage {
-  color: var(--accent);
-  background: var(--accent-subtle);
+.status-triage,
+.severity-low {
+  color: var(--info);
+  background: var(--info-surface);
 }
-.status-awaiting_reporter {
-  color: var(--warning);
-  background: var(--warning-surface);
+.status-investigating {
+  color: var(--primary-text);
+  background: var(--primary-soft);
 }
 .status-resolved,
-.status-closed {
+.status-closed,
+.assessment-completed {
   color: var(--success);
   background: var(--success-surface);
+}
+.severity-critical,
+.assessment-failed {
+  color: var(--danger);
+  background: var(--danger-surface);
+}
+.severity-high {
+  color: var(--severity-high);
+  background: var(--severity-high-surface);
+}
+.severity-medium {
+  color: var(--severity-medium);
+  background: var(--severity-medium-surface);
 }
 .muted {
   color: var(--text-muted);
@@ -617,9 +613,9 @@
   justify-content: space-between;
   gap: 16px;
   padding: 18px 24px;
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--border);
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 .incident-list-footer .button {
   min-height: 40px;
@@ -684,7 +680,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px 14px;
     padding: 16px;
-    border-bottom: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--border);
   }
   .incident-table tr:last-child {
     border-bottom: 0;
@@ -703,7 +699,7 @@
   .incident-cell-label {
     display: block;
     margin-bottom: 3px;
-    color: var(--text-secondary);
+    color: var(--text-muted);
     font-size: 11px;
     font-weight: 600;
   }
@@ -719,17 +715,16 @@
 /* AI review: clear hierarchy between advisory suggestions and human decisions. */
 .assessment-recommendation {
   padding: 21px 24px;
-  border: 1px solid var(--border-subtle);
-  border-left: 4px solid var(--accent);
+  border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--accent-subtle);
+  background: var(--surface-raised);
   margin: 20px 0 24px;
 }
 .assessment-eyebrow {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--accent);
+  color: var(--text-muted);
   font-size: 11px;
   letter-spacing: 0.06em;
   font-weight: 750;
@@ -749,7 +744,7 @@
 .assessment-recommendation p {
   font-size: 12px;
   line-height: 1.65;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 .assessment-score {
   flex-shrink: 0;
@@ -757,12 +752,12 @@
   font-size: 25px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--accent);
+  color: var(--primary-text);
   text-align: right;
 }
 .assessment-score small {
   font-size: 10px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-weight: 500;
 }
 .assessment-recommendation .assessment-top-result {
@@ -771,7 +766,7 @@
   margin-top: 13px;
 }
 .assessment-subsection {
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border);
   border-radius: 10px;
   margin-top: 15px;
   padding: 19px 21px;
@@ -795,7 +790,7 @@
   cursor: pointer;
 }
 .assessment-toggle:hover {
-  color: var(--accent);
+  color: var(--primary-text);
 }
 .assessment-category-chart,
 .assessment-draft {
@@ -813,6 +808,9 @@
   margin-top: 14px;
   font-size: 12px;
 }
+.assessment-bar-row > span {
+  color: var(--text-muted);
+}
 .assessment-bar-row strong {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -822,14 +820,14 @@
   overflow: hidden;
   width: 100%;
   height: 11px;
-  background: var(--surface-muted);
+  background: var(--border);
   border-radius: 999px;
 }
 .assessment-bar-fill,
 .assessment-indicator-track > div {
   height: 100%;
   border-radius: inherit;
-  background: var(--accent);
+  background: var(--chart-primary);
 }
 .assessment-indicators > p,
 .assessment-playbook > p {
@@ -849,7 +847,7 @@
   gap: 12px;
   align-content: space-between;
   padding: 15px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border);
   border-radius: 9px;
   font-size: 12px;
   line-height: 1.5;
@@ -883,8 +881,8 @@
 .review-accepted-category {
   padding: 12px 16px;
   border-radius: 8px;
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
   font-size: 13px;
 }
 @media (max-width: 600px) {
@@ -907,13 +905,9 @@
 /* More legible, responsive staff queue without modifying field permissions. */
 .incident-list-panel {
   overflow: hidden;
-  box-shadow: 0 10px 28px -28px rgba(0, 0, 0, 0.42);
 }
 .incident-table tbody tr {
   transition: background 120ms ease;
-}
-.incident-table tbody tr:hover {
-  background: var(--surface-muted);
 }
 .incident-title {
   font-size: 14px;

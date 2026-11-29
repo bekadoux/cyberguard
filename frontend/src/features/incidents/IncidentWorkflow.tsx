@@ -71,7 +71,12 @@ export function IncidentWorkflow({
       (incident.status === 'resolved' || terminal.includes(incident.status)));
   if (!showActions)
     return success ? (
-      <p ref={confirmationRef} role="status" className="notice" tabIndex={-1}>
+      <p
+        ref={confirmationRef}
+        role="status"
+        className="notice notice-success"
+        tabIndex={-1}
+      >
         {success}
       </p>
     ) : null;
@@ -97,7 +102,7 @@ export function IncidentWorkflow({
         </p>
       )}
       {success && (
-        <p role="status" className="notice">
+        <p role="status" className="notice notice-success">
           {success}
         </p>
       )}
@@ -243,7 +248,7 @@ export function IncidentWorkflow({
             />
           </label>
           <button
-            className="button button-secondary"
+            className="button button-danger"
             type="submit"
             disabled={disabled || !archiveReason.trim()}
           >

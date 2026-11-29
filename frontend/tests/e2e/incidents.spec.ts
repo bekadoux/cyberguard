@@ -354,6 +354,8 @@ test('shows staff severity and labels AI status on mobile for their own reports'
             severity: 'critical',
             ai_assessment_status: 'completed',
           },
+          { ...first, id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', severity: 'medium' },
+          { ...first, id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', severity: 'low' },
         ],
         next_cursor: null,
       },
@@ -361,9 +363,10 @@ test('shows staff severity and labels AI status on mobile for their own reports'
   );
   await page.goto('/incidents');
   await expect(page.getByRole('heading', { name: 'Analyst queue' })).toBeVisible();
-  await expect(page.getByText('High', { exact: true })).toBeVisible();
+  for (const badge of ['P1 · Critical', 'P2 · High', 'P3 · Medium', 'P4 · Low']) {
+    await expect(page.getByText(badge, { exact: true })).toBeVisible();
+  }
   await expect(page.getByText('Reporter view', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('Critical', { exact: true })).toBeVisible();
   await expect(
     page.getByRole('button', { name: /assign|classify|resolve/i }),
   ).toHaveCount(0);
@@ -494,7 +497,7 @@ test('opens read-only detail and returns to the same list filters', async ({ pag
   );
   await page.route(`**/api/incidents/${first.id}`, (route) => {
     expect(new URL(route.request().url()).search).toBe('');
-    return route.fulfill({ json: { incident: detail } });
+    return route.fulfill({ json: { incident: { ...detail, severity: 'high' } } });
   });
   await page.goto('/incidents?status=submitted');
   await page.getByRole('link', { name: first.title }).click();
@@ -504,7 +507,7 @@ test('opens read-only detail and returns to the same list filters', async ({ pag
   );
   await expect(page.getByText('Unassigned', { exact: true })).toBeVisible();
   await expect(page.getByText('No resolution has been recorded.')).toBeVisible();
-  await expect(page.getByText('Severity', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.incident-heading-badges')).not.toContainText('P2 · High');
   await page.reload();
   await expect(page.getByRole('heading', { name: first.title })).toBeVisible();
   await page.getByRole('link', { name: 'Back to incidents' }).click();
@@ -673,9 +676,9 @@ for (const role of ['analyst', 'admin'] as const) {
       }),
     );
     await page.goto(`/incidents/${first.id}`);
-    await expect(
-      page.locator('.incident-metadata').getByText('High', { exact: true }),
-    ).toBeVisible();
+    const badges = page.locator('.incident-heading-badges');
+    await expect(badges.getByText('Submitted', { exact: true })).toBeVisible();
+    await expect(badges.getByText('P2 · High', { exact: true })).toBeVisible();
     await expect(
       page.getByText('Analyst account unavailable', { exact: true }),
     ).toBeVisible();
@@ -688,12 +691,8 @@ for (const role of ['analyst', 'admin'] as const) {
     ).toBeVisible();
     await page.goto(`/incidents/${second.id}`);
     await expect(page.getByRole('heading', { name: first.title })).toBeVisible();
-    await expect(
-      page.locator('.incident-metadata').getByText('Severity', { exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.locator('.incident-metadata').getByText('Critical', { exact: true }),
-    ).toBeVisible();
+    await expect(badges.getByText('Submitted', { exact: true })).toBeVisible();
+    await expect(badges.getByText('P1 · Critical', { exact: true })).toBeVisible();
   });
 }
 

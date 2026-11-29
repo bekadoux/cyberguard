@@ -26,7 +26,10 @@ test('renders stored advisory output without changing confirmed incident fields'
   await expect(panel).toContainText('Phishing / social engineering');
   await expect(
     page.locator('.incident-metadata').getByText('Not assessed', { exact: true }),
-  ).toHaveCount(2);
+  ).toBeVisible();
+  await expect(
+    page.locator('.incident-heading-badges').getByText('Severity: Not assessed'),
+  ).toBeVisible();
   await expect(panel.getByRole('heading', { name: 'Reported indicators' })).toBeVisible();
   await panel.getByRole('button', { name: 'Category scores' }).click();
   await expect(panel).toContainText('not calibrated probabilities');

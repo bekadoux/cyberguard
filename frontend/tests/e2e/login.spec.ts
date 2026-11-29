@@ -337,36 +337,44 @@ test('keeps error messages and controls reachable when the viewport becomes very
   }
 });
 
-test('uses neutral charcoal surfaces rather than blue-tinted backgrounds in dark mode', async ({
+test('applies the slate and violet palettes to login and browser chrome', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/login');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
-  for (const selector of [
-    'body',
-    '.auth-header',
-    '.auth-footer',
-    '.theme-segments',
-    '.input-wrap',
-  ]) {
-    const channels = await page
-      .locator(selector)
-      .first()
-      .evaluate((element) =>
-        getComputedStyle(element).backgroundColor.match(/\d+/g)?.map(Number),
+  const themeColor = page.locator('meta[name="theme-color"]');
+  const signIn = page.getByRole('button', { name: 'Sign in', exact: true });
+  for (const { theme, meta, canvas, surface, primary, onPrimary } of [
+    {
+      theme: 'light',
+      meta: '#f7f8fc',
+      canvas: 'rgb(247, 248, 252)',
+      surface: 'rgb(255, 255, 255)',
+      primary: 'rgb(102, 84, 215)',
+      onPrimary: 'rgb(255, 255, 255)',
+    },
+    {
+      theme: 'dark',
+      meta: '#0e121d',
+      canvas: 'rgb(14, 18, 29)',
+      surface: 'rgb(24, 31, 46)',
+      primary: 'rgb(169, 155, 255)',
+      onPrimary: 'rgb(21, 21, 37)',
+    },
+  ] as const) {
+    await test.step(theme, async () => {
+      await page.emulateMedia({ colorScheme: theme });
+      await expect(themeColor).toHaveAttribute('content', meta);
+      await expect(page.locator('html')).toHaveCSS('background-color', canvas);
+      await expect(page.locator('.input-wrap').first()).toHaveCSS(
+        'background-color',
+        surface,
       );
-    expect(channels?.length).toBe(3);
-    expect(channels?.[0]).toBe(channels?.[1]);
-    expect(channels?.[1]).toBe(channels?.[2]);
-    expect(channels?.[0]).toBeLessThanOrEqual(36);
+      await expect(signIn).toHaveCSS('background-color', primary);
+      await expect(signIn).toHaveCSS('color', onPrimary);
+    });
   }
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
-    'content',
-    '#101010',
-  );
 });
 
 test('synchronizes a theme change made in another tab', async ({ page, context }) => {

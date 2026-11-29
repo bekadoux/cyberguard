@@ -10,6 +10,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/use-auth';
+import { IncidentSeverityBadge } from './IncidentSeverityBadge';
 import { IncidentStatusBadge } from './IncidentStatusBadge';
 import { incidentErrorMessage } from './messages';
 import {
@@ -17,7 +18,6 @@ import {
   categoryLabels,
   readFilters,
   reporterStatusLabels,
-  severityLabels,
   statusLabels,
 } from './model';
 import { useIncidentList } from './use-incident-list';
@@ -244,11 +244,7 @@ export function IncidentListPage() {
                                 Confirmed severity:
                               </span>{' '}
                               {incident.severity ? (
-                                <span
-                                  className={`severity-value severity-${incident.severity}`}
-                                >
-                                  {severityLabels[incident.severity]}
-                                </span>
+                                <IncidentSeverityBadge severity={incident.severity} />
                               ) : (
                                 <span className="muted">Not assessed</span>
                               )}
@@ -270,7 +266,9 @@ export function IncidentListPage() {
                                 AI assessment:
                               </span>{' '}
                               {incident.ai_assessment_status ? (
-                                <span className="incident-status queue-assessment">
+                                <span
+                                  className={`incident-status assessment-${incident.ai_assessment_status}`}
+                                >
                                   {assessmentStatusLabels[incident.ai_assessment_status]}
                                 </span>
                               ) : (
