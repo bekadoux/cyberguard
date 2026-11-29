@@ -217,6 +217,23 @@ test('uses opaque cursors and restarts traversal when filters change', async ({
   await expect(page).toHaveURL('/incidents');
 });
 
+test('lets employees filter by the Action needed status shown on their reports', async ({
+  page,
+}) => {
+  await page.route('**/api/incidents?*', (route) =>
+    route.fulfill({
+      json: { incidents: [{ ...first, status: 'awaiting_reporter' }], next_cursor: null },
+    }),
+  );
+
+  await page.goto('/incidents');
+  await expect(page.getByRole('cell', { name: 'Action needed' })).toBeVisible();
+  await page
+    .getByLabel('Status', { exact: true })
+    .selectOption({ label: 'Action needed' });
+  await expect(page).toHaveURL('/incidents?status=awaiting_reporter');
+});
+
 test('keeps mobile filters collapsed and shows when a filter is applied', async ({
   page,
 }) => {

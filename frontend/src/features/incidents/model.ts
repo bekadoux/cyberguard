@@ -9,6 +9,10 @@ export const statusLabels = {
   closed: 'Closed',
   false_positive: 'False positive',
 } as const;
+export const reporterStatusLabels = {
+  ...statusLabels,
+  awaiting_reporter: 'Action needed',
+} as const;
 export const categoryLabels = {
   phishing: 'Phishing / social engineering',
   malware: 'Malicious software',

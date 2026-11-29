@@ -1,4 +1,4 @@
-import { statusLabels, type IncidentStatus } from './model';
+import { reporterStatusLabels, statusLabels, type IncidentStatus } from './model';
 
 export function IncidentStatusBadge({
   status,
@@ -7,7 +7,6 @@ export function IncidentStatusBadge({
   status: IncidentStatus;
   reporter?: boolean;
 }) {
-  const label =
-    reporter && status === 'awaiting_reporter' ? 'Action needed' : statusLabels[status];
+  const label = (reporter ? reporterStatusLabels : statusLabels)[status];
   return <span className={`incident-status status-${status}`}>{label}</span>;
 }

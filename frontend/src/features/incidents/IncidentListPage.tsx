@@ -16,6 +16,7 @@ import {
   assessmentStatusLabels,
   categoryLabels,
   readFilters,
+  reporterStatusLabels,
   severityLabels,
   statusLabels,
 } from './model';
@@ -93,11 +94,13 @@ export function IncidentListPage() {
                 onChange={(event) => filter('status', event.target.value)}
               >
                 <option value="">All statuses</option>
-                {Object.entries(statusLabels).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
+                {Object.entries(professional ? statusLabels : reporterStatusLabels).map(
+                  ([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ),
+                )}
               </select>
             </div>
             <div className="incident-filter">
