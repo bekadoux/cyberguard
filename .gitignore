@@ -230,6 +230,9 @@ coverage.out
 # Local Docker credentials, state and optional database dumps
 /.local/
 
+# Downloaded and generated assignment data
+/data/
+
 # Frontend dependencies and generated output
 node_modules/
 /frontend/coverage/
