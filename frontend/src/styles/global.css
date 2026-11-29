@@ -72,23 +72,28 @@ button svg {
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
+}
+.brand-label {
+  min-width: 0;
 }
 .brand-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 46px;
-  height: 46px;
-  background: var(--primary-soft);
-  border-radius: 12px;
-  color: var(--primary-text);
+  flex-shrink: 0;
+  width: 32px;
 }
-.brand-name {
+.brand-wordmark {
   display: block;
-  font-size: 22px;
-  font-weight: 680;
-  letter-spacing: -0.7px;
+  width: 120px;
+  max-width: 100%;
+}
+.brand-mark,
+.brand-wordmark {
+  height: auto;
+  fill: var(--text);
+}
+.brand-accent {
+  fill: var(--primary-text);
 }
 .brand-description {
   display: block;

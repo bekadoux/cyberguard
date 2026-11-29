@@ -24,15 +24,6 @@
   padding-inline: 18px;
   border-inline-end: 1px solid var(--border);
 }
-.workspace-brand .brand-mark {
-  width: 32px;
-  height: 38px;
-  flex-shrink: 0;
-  background: none;
-}
-.workspace-header .brand-name {
-  font-size: 20px;
-}
 .workspace-header .brand-description {
   display: none;
 }
@@ -195,7 +186,8 @@
     padding-inline: var(--workspace-gutter);
   }
   .workspace-brand {
-    flex-basis: auto;
+    flex: 0 1 auto;
+    min-width: 0;
     padding: 0;
     border: 0;
   }
@@ -208,10 +200,6 @@
   }
   .workspace-header .brand-mark {
     width: 28px;
-  }
-  .workspace-header .brand-name {
-    font-size: 19px;
-    white-space: nowrap;
   }
   .workspace-tools {
     gap: 8px;
@@ -268,18 +256,11 @@
   .workspace-header {
     gap: 8px;
   }
-  .workspace-header .brand {
-    gap: 6px;
-  }
-  .workspace-header .brand-name {
-    font-size: 16px;
+  .workspace-header .brand-wordmark {
+    width: 104px;
   }
   .workspace-header .brand-mark {
-    width: 30px;
-    height: 36px;
-  }
-  .workspace-header .brand-mark svg {
-    width: 22px;
+    width: 26px;
   }
   .workspace-tools {
     gap: 6px;

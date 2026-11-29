@@ -45,19 +45,11 @@
 }
 
 .auth-header .brand-mark {
-  width: auto;
-  height: auto;
-  background: none;
-}
-
-.auth-header .brand-mark svg {
   width: clamp(28px, 3.5vw, 46px);
-  height: auto;
 }
 
-.auth-header .brand-name {
-  font-size: clamp(20px, 2.5vw, 32px);
-  line-height: 1.04;
+.auth-header .brand-wordmark {
+  width: clamp(126px, 13vw, 190px);
 }
 
 .auth-header .brand-description {
@@ -448,12 +440,12 @@
     column-gap: 6px;
   }
 
-  .auth-header .brand-mark svg {
+  .auth-header .brand-mark {
     width: 24px;
   }
 
-  .auth-header .brand-name {
-    font-size: 16px;
+  .auth-header .brand-wordmark {
+    width: 112px;
   }
 
   .auth-header .brand-description {
