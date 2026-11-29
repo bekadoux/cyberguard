@@ -21,13 +21,16 @@ test('renders stored advisory output without changing confirmed incident fields'
   });
   await page.goto(`/incidents/${first.id}`);
   await expect(
-    page.locator('.incident-metadata').getByText('Not assessed', { exact: true }),
+    page
+      .getByRole('region', { name: 'Confirmed incident details' })
+      .getByText('Not assessed', { exact: true })
+      .first(),
   ).toBeVisible();
   await expect(
     page.locator('.incident-heading-badges').getByText('Severity: Not assessed'),
   ).toBeVisible();
   expect(reads).toBe(0);
-  await page.getByRole('link', { name: 'AI assessment', exact: true }).click();
+  await page.getByRole('link', { name: 'AI Assessment', exact: true }).click();
   const panel = page.getByTestId('assessment-panel');
   await expect(panel.getByRole('heading', { name: 'Draft summary' })).toBeVisible();
   await expect(panel).toContainText('Unconfirmed working hypotheses');
@@ -133,19 +136,29 @@ test('preserves sibling drafts, patches only changed fields, and reloads the sav
     report = { ...report, ...patch };
     return r.fulfill({ json: { updated: true } });
   });
-  await page.goto(`/incidents/${first.id}?tab=workflow`);
+  await page.goto(`/incidents/${first.id}`);
   const nav = page.getByRole('navigation', { name: 'Incident sections' });
-  const workflow = nav.getByRole('link', { name: 'Workflow' });
   const discussion = nav.getByRole('link', { name: 'Discussion' });
-  const assessment = nav.getByRole('link', { name: 'AI assessment' });
+  const assessment = nav.getByRole('link', { name: 'AI Assessment' });
+  const edit = page.getByRole('button', { name: 'Edit confirmed fields' });
+  const falsePositive = page.getByRole('button', {
+    name: 'Mark false positive',
+    exact: true,
+  });
+  const close = page.getByRole('button', { name: 'Close action' });
+  const start = page.getByRole('button', { name: 'Start investigation' });
+  await expect(start).toBeDisabled();
+  await edit.click();
   const save = page.getByRole('button', { name: 'Save fields' });
   await expect(save).toBeDisabled();
   const system = page.getByLabel('Affected system');
   await system.fill('  Company email ');
   await expect(save).toBeDisabled();
   await system.fill('');
-  await page.getByLabel('Next action').selectOption('false_positive');
+  await close.click();
+  await falsePositive.click();
   await page.getByLabel('Reason (required)', { exact: true }).fill('Unsaved transition');
+  await close.click();
   await discussion.click();
   await page.getByLabel('Your message').fill('Unsaved discussion');
   await assessment.click();
@@ -158,7 +171,8 @@ test('preserves sibling drafts, patches only changed fields, and reloads the sav
   await reviewForm.getByRole('button', { name: 'Save human decision' }).click();
   const recorded = page.getByRole('region', { name: 'Recorded human review' });
   await expect(recorded).toContainText('Analyst confirmed');
-  await workflow.click();
+  await expect(start).toBeEnabled();
+  await edit.click();
   await expect(page.getByRole('combobox', { name: 'Category', exact: true })).toHaveValue(
     'phishing',
   );
@@ -169,9 +183,14 @@ test('preserves sibling drafts, patches only changed fields, and reloads the sav
     ),
     save.click(),
   ]);
-  await expect(save).toBeDisabled();
+  await expect(page.getByRole('dialog')).toBeHidden();
   expect(patches).toEqual([{ affected_system: null }]);
+  await edit.click();
+  await expect(save).toBeDisabled();
+  await close.click();
+  await falsePositive.click();
   await expect(page.getByLabel('Reason (required)')).toHaveValue('Unsaved transition');
+  await close.click();
   await discussion.click();
   await expect(page.getByLabel('Your message')).toHaveValue('Unsaved discussion');
   await assessment.click();
@@ -277,7 +296,7 @@ test('recovers a concurrent review and keeps it read-only after reassignment', a
   await page.getByLabel('Your message').fill('Public follow-up');
   await page.getByRole('button', { name: 'Post comment' }).click();
   await expect(page.locator('.incident-heading-meta')).toContainText('Unassigned');
-  await page.getByRole('link', { name: 'AI assessment', exact: true }).click();
+  await page.getByRole('link', { name: 'AI Assessment', exact: true }).click();
   await expect(page.getByText('Reason: Independent review')).toBeVisible();
   await expect(page.getByRole('form', { name: 'AI feedback review' })).toHaveCount(0);
   expect(reads).toBe(eligibleReads);

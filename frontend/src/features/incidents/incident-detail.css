@@ -1,0 +1,430 @@
+.incident-detail .back-link {
+  margin-bottom: 14px;
+}
+
+.incident-load-warning,
+.incident-heading,
+.incident-skeleton {
+  margin-bottom: 16px;
+}
+
+.incident-skeleton {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+}
+
+.incident-skeleton span {
+  width: min(65%, 30rem);
+  height: 16px;
+  border-radius: var(--radius);
+  background: var(--surface-hover);
+}
+
+.incident-skeleton span:first-child {
+  width: min(25%, 10rem);
+}
+
+.incident-header {
+  padding: clamp(16px, 2vw, 24px);
+}
+
+.incident-header .eyebrow {
+  margin-bottom: 8px;
+  color: var(--text-muted);
+}
+
+.incident-header h1 {
+  font-size: clamp(22px, 2.5vw, 30px);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+.incident-heading-badges,
+.incident-heading-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 12px;
+}
+
+.incident-heading-meta {
+  gap: 4px 16px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.incident-heading-meta strong {
+  color: var(--text);
+}
+
+.incident-header .status-submitted {
+  color: var(--status-neutral);
+  background: var(--status-neutral-surface);
+}
+
+.incident-header .status-investigating {
+  color: var(--info);
+  background: var(--info-surface);
+}
+
+.incident-header .status-awaiting_reporter,
+.incident-reply-callout {
+  color: var(--severity-medium);
+  background: var(--severity-medium-surface);
+}
+
+.incident-reply-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+  border-radius: var(--radius);
+}
+
+.incident-reply-callout div {
+  flex: 1 1 13rem;
+}
+
+.incident-reply-callout p {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.incident-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
+}
+
+.incident-tabs a {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px clamp(8px, 1.6vw, 16px);
+  border-bottom: 2px solid transparent;
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.incident-tabs a:hover {
+  background: var(--surface-hover);
+}
+
+.incident-tabs a[aria-current='page'] {
+  border-bottom-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+.incident-workspace {
+  display: grid;
+  grid-template:
+    'content actions' auto
+    'content technical' 1fr / minmax(0, 7fr) minmax(15rem, 3fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.incident-workspace:not(:has(> .incident-action-center)) {
+  grid-template: 'content technical' / minmax(0, 7fr) minmax(15rem, 3fr);
+}
+
+.incident-content {
+  grid-area: content;
+  min-width: 0;
+}
+
+.incident-action-center {
+  grid-area: actions;
+}
+
+.incident-section-stack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.incident-detail .detail-panel {
+  padding: clamp(16px, 2vw, 24px);
+}
+
+.incident-detail .detail-panel h2 {
+  margin-bottom: 12px;
+}
+
+.incident-detail .detail-panel p {
+  line-height: 1.65;
+}
+
+.incident-detail .assessment-heading h2,
+.incident-detail .incident-discussion-header h2 {
+  margin: 0;
+}
+
+.incident-detail .assessment-panel {
+  margin-top: 0;
+}
+
+.incident-detail .button {
+  min-height: 44px;
+  padding: 8px 14px;
+}
+
+.incident-report-by {
+  margin-bottom: 10px;
+}
+
+.incident-reported-system {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+
+.incident-reported-system h3 {
+  margin: 0 0 4px;
+}
+
+.incident-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 16px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.incident-facts dt,
+.incident-id-field label {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.incident-facts dd {
+  margin: 5px 0 0;
+  font-size: 14px;
+}
+
+.incident-facts + .button,
+.incident-resolution-actions {
+  margin-top: 16px;
+}
+
+.incident-resolution-actions,
+.incident-discussion-header,
+.incident-discussion-header > div,
+.incident-message-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.incident-discussion-header {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.incident-discussion-header a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 13px;
+}
+
+.incident-message-meta {
+  font-size: 12px;
+}
+
+.incident-visibility {
+  padding: 4px 6px;
+  border-radius: 6px;
+  color: var(--status-neutral);
+  background: var(--status-neutral-surface);
+}
+
+.incident-visibility.internal {
+  color: var(--primary-text);
+  background: var(--primary-soft);
+}
+
+.incident-detail .workflow-form {
+  max-inline-size: 42.5rem;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 16px;
+}
+
+.incident-detail .workflow-form h3 {
+  margin: 0;
+}
+
+.incident-detail .workflow-form > .button {
+  justify-self: start;
+}
+
+.incident-compact-field {
+  inline-size: min(100%, 20rem);
+}
+
+.incident-detail .incident-composer[data-visibility='internal'] {
+  border-top: 2px solid var(--primary);
+}
+
+.incident-action-center > .notice {
+  margin-bottom: 12px;
+}
+
+.incident-action-list {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.incident-action-list p {
+  margin-top: 4px;
+}
+
+.incident-action-list .button {
+  max-width: 100%;
+}
+
+.incident-action-list .incident-resolution-preview,
+.incident-action-list p + .button {
+  margin-top: 8px;
+}
+
+.incident-disclosure summary,
+.incident-technical summary {
+  align-content: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.incident-detail .incident-technical {
+  grid-area: technical;
+  padding-block: 4px;
+}
+
+.incident-detail .incident-technical[open] {
+  padding-bottom: 16px;
+}
+
+.incident-id-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 4px 8px;
+  margin-top: 8px;
+}
+
+.incident-id-field p {
+  grid-column: 1 / -1;
+}
+
+.incident-id-field input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px;
+  min-height: 44px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+}
+
+.incident-action-sheet {
+  inset: 0 0 0 auto;
+  width: min(100%, 34rem);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: clamp(16px, 3vw, 28px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-inline-start: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.incident-action-sheet::backdrop {
+  background: rgb(14 18 29 / 0.55);
+}
+
+.incident-sheet-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.incident-detail .incident-sheet-heading h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.incident-action-sheet .notice {
+  margin-bottom: 12px;
+}
+
+.incident-human-review {
+  margin-top: 20px;
+  padding: clamp(12px, 2vw, 20px);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+
+.incident-human-review > .workflow-form {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+@media (max-width: 1050px) {
+  .incident-workspace {
+    grid-template: 'actions' 'content' 'technical' / minmax(0, 1fr);
+  }
+
+  .incident-workspace:not(:has(> .incident-action-center)) {
+    grid-template: 'content' 'technical' / minmax(0, 1fr);
+  }
+
+  .incident-action-sheet {
+    width: 100%;
+    border: 0;
+  }
+
+  .incident-action-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+  }
+}
+
+@media (max-width: 600px) {
+  .incident-heading-meta {
+    display: grid;
+  }
+}

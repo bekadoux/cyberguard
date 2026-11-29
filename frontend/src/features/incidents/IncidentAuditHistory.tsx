@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/use-auth';
+import type { IncidentDetail } from './model';
 import { type AuditEvent, workflowApi } from './workflow-api';
-import { actionError, localTime } from './workflow-ui';
+import { actionError, incidentActorLabel, localTime } from './workflow-ui';
 
 export function IncidentAuditHistory({
-  incidentId,
+  incident,
   revision,
 }: {
-  incidentId: string;
+  incident: IncidentDetail;
   revision: number;
 }) {
-  const { runProtected } = useAuth();
+  const { user, runProtected } = useAuth();
+  const incidentId = incident.id;
   const [retry, setRetry] = useState(0);
+  const [visibleCount, setVisibleCount] = useState(20);
   const [result, setResult] = useState<{ events: AuditEvent[]; error: string } | null>(
     null,
   );
@@ -51,16 +54,29 @@ export function IncidentAuditHistory({
       ) : result.events.length === 0 ? (
         <p>No audit history recorded.</p>
       ) : (
-        <ol className="activity-list">
-          {result.events.map((entry) => (
-            <li key={entry.id}>
-              <strong>{entry.action.replaceAll('_', ' ')}</strong>{' '}
-              <span className="muted">· {localTime(entry.created_at)}</span>
-              {entry.reason && <p className="text-preserved">Reason: {entry.reason}</p>}
-              <p className="muted">Actor: {entry.actor_id?.slice(0, 8) ?? 'System'}</p>
-            </li>
-          ))}
-        </ol>
+        <>
+          <ol className="activity-list">
+            {result.events.slice(0, visibleCount).map((entry) => (
+              <li key={entry.id}>
+                <strong>{entry.action.replaceAll('_', ' ')}</strong>{' '}
+                <span className="muted">· {localTime(entry.created_at)}</span>
+                {entry.reason && <p className="text-preserved">Reason: {entry.reason}</p>}
+                <p className="muted">
+                  Actor: {incidentActorLabel(entry.actor_id, user?.id, incident)}
+                </p>
+              </li>
+            ))}
+          </ol>
+          {result.events.length > visibleCount && (
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => setVisibleCount((count) => count + 20)}
+            >
+              Show more audit entries
+            </button>
+          )}
+        </>
       )}
     </section>
   );

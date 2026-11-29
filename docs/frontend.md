@@ -32,8 +32,10 @@ A new browser route also needs the [gateway's SPA allowlist](deployment.md#gatew
 ## Incident and assessment views
 
 The list uses cursor pagination with status and category filters. Incident detail
-opens on Overview, with linkable sections for discussion and history plus staff-only
-workflow and assessment. Workflow and discussion drafts survive section changes.
+opens on Overview, with linkable sections for Discussion, History, and staff-only
+AI Assessment. A contextual action rail opens workflow forms without leaving the
+incident; on narrow screens these open as full-screen sheets. Workflow and discussion
+drafts survive section changes and incident data refreshes.
 Workflow forms send only edited fields. A submission with an uncertain network
 outcome is not retried automatically. Reporters see their own paginated status
 history, separate from the staff audit history. The staff queue shows the initial

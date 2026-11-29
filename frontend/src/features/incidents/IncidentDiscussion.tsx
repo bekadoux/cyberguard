@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router';
 import { useAuth } from '../auth/use-auth';
-import { actionError, localTime } from './workflow-ui';
-import { workflowApi, type IncidentComment } from './workflow-api';
 import type { IncidentDetail } from './model';
+import { workflowApi, type IncidentComment } from './workflow-api';
+import { actionError, incidentActorLabel, localTime } from './workflow-ui';
 
 export function IncidentDiscussion({
   incident,
@@ -16,149 +17,213 @@ export function IncidentDiscussion({
   onChanged: () => void;
 }) {
   const { user, runProtected, pending } = useAuth();
-  const [comments, setComments] = useState<IncidentComment[]>([]);
+  const location = useLocation();
+  const [read, setRead] = useState<{
+    source: string;
+    comments: IncidentComment[];
+    error: string;
+  }>();
   const [text, setText] = useState('');
-  const [visibility, setVisibility] = useState<'public' | 'internal'>('public');
-  const [error, setError] = useState('');
+  const [selectedVisibility, setVisibility] = useState<'public' | 'internal'>('public');
+  const [postError, setPostError] = useState('');
+  const [posted, setPosted] = useState('');
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const source = `${revision}/${refresh}`;
+  const loading = read?.source !== source;
   useEffect(() => {
     const controller = new AbortController();
     void runProtected(() => workflowApi.comments(incident.id, controller.signal)).then(
       (items) => {
-        if (!controller.signal.aborted) {
-          setComments(
-            professional ? items : items.filter((item) => item.visibility === 'public'),
-          );
-          setError('');
-        }
+        if (!controller.signal.aborted)
+          setRead({
+            source,
+            comments: professional
+              ? items
+              : items.filter((item) => item.visibility === 'public'),
+            error: '',
+          });
       },
       (error: unknown) => {
-        if (!controller.signal.aborted) {
-          setComments([]);
-          setError(actionError(error));
-        }
+        if (!controller.signal.aborted)
+          setRead({ source, comments: [], error: actionError(error) });
       },
     );
     return () => controller.abort();
-  }, [incident.id, professional, runProtected, refresh, revision]);
+  }, [incident.id, professional, runProtected, source]);
+
+  const reporter = incident.reporter_id === user?.id;
   const canPublic =
-    !professional ||
-    user?.role === 'admin' ||
-    incident.reporter_id === user?.id ||
-    incident.assigned_analyst_id === user?.id;
+    reporter || user?.role === 'admin' || incident.assigned_analyst_id === user?.id;
+  const visibility = !professional
+    ? 'public'
+    : canPublic
+      ? selectedVisibility
+      : 'internal';
   const canPost = visibility === 'internal' ? professional : canPublic;
-  async function send(e: React.FormEvent) {
-    e.preventDefault();
-    if (!text.trim() || !canPost) return;
+  const resumes = reporter && incident.status === 'awaiting_reporter';
+  const reopens = reporter && incident.status === 'resolved';
+
+  async function send(event: React.FormEvent) {
+    event.preventDefault();
+    if (!text.trim() || !canPost || busy || pending) return;
     setBusy(true);
-    setError('');
+    setPostError('');
+    setPosted('');
     try {
       await runProtected(() =>
         workflowApi.addComment(incident.id, text.trim(), visibility),
       );
       setText('');
+      setPosted(
+        visibility === 'internal'
+          ? 'Internal note posted.'
+          : resumes
+            ? 'Reply posted. The investigation has resumed.'
+            : reopens
+              ? 'Reply posted. The investigation has reopened.'
+              : 'Public comment posted.',
+      );
       onChanged();
     } catch (error) {
-      setError(actionError(error));
+      setPostError(actionError(error));
     } finally {
       setBusy(false);
     }
   }
+
   return (
     <section
-      className="panel detail-panel workflow-card"
+      className="panel detail-panel incident-discussion"
       aria-labelledby="comments-heading"
     >
-      <div className="workflow-row">
-        <h2 id="comments-heading" tabIndex={-1}>
-          {professional ? 'Discussion' : 'Public discussion'}
-        </h2>
-        <button
-          className="button button-secondary"
-          onClick={() => setRefresh((v) => v + 1)}
-          type="button"
-        >
-          Refresh
-        </button>
+      <div className="incident-discussion-header">
+        <h2 id="comments-heading">{professional ? 'Discussion' : 'Public discussion'}</h2>
+        <div>
+          <Link
+            to={{ search: location.search, hash: '#incident-message' }}
+            state={location.state}
+          >
+            Jump to reply
+          </Link>
+          <button
+            className="button button-secondary"
+            onClick={() => setRefresh((v) => v + 1)}
+            type="button"
+            disabled={loading}
+          >
+            Refresh
+          </button>
+        </div>
       </div>
-      {error && (
-        <p className="notice notice-error" role="alert">
-          {error}
-        </p>
-      )}
-      <form className="workflow-form incident-composer" onSubmit={(e) => void send(e)}>
+      <div className="incident-thread" aria-busy={loading}>
+        {loading && <p role="status">Loading discussion…</p>}
+        {!loading && read?.error ? (
+          <div className="notice notice-error" role="alert">
+            <p>{read.error}</p>
+            <button
+              className="button button-secondary"
+              type="button"
+              onClick={() => setRefresh((v) => v + 1)}
+            >
+              Retry discussion
+            </button>
+          </div>
+        ) : read?.comments.length ? (
+          <ul className="activity-list">
+            {read.comments.map((comment) => (
+              <li key={comment.id}>
+                <div className="workflow-row">
+                  <strong>
+                    {incidentActorLabel(comment.author_id, user?.id, incident)}
+                  </strong>
+                  <div className="incident-message-meta">
+                    <span className={`incident-visibility ${comment.visibility}`}>
+                      {comment.visibility === 'internal'
+                        ? 'Internal — staff only'
+                        : 'Public — visible to reporter'}
+                    </span>
+                    <time className="muted" dateTime={comment.created_at}>
+                      {localTime(comment.created_at)}
+                    </time>
+                  </div>
+                </div>
+                <p className="text-preserved">{comment.text}</p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          !loading && <p>No comments yet.</p>
+        )}
+      </div>
+      <form
+        className="workflow-form incident-composer"
+        data-visibility={visibility}
+        onSubmit={(event) => void send(event)}
+      >
         <h3>Add comment</h3>
-        {professional && (
+        {professional ? (
           <label className="incident-compact-field">
             Visibility
             <select
               value={visibility}
-              onChange={(e) => setVisibility(e.target.value as 'public' | 'internal')}
+              onChange={(event) =>
+                setVisibility(event.target.value as 'public' | 'internal')
+              }
             >
-              <option value="public">Public — visible to reporter</option>
+              <option value="public" disabled={!canPublic}>
+                Public — visible to reporter
+              </option>
               <option value="internal">Internal — staff only</option>
             </select>
           </label>
+        ) : (
+          <p className="muted">Public — visible to you and security staff</p>
         )}
-        <label>
+        {!canPublic && (
+          <p className="muted">
+            Only the reporter, assigned analyst, or admin can post publicly.
+          </p>
+        )}
+        <label htmlFor="incident-message">
           Your message
           <textarea
+            id="incident-message"
             required
-            minLength={1}
             maxLength={5000}
             rows={3}
             value={text}
             disabled={busy}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(event) => setText(event.target.value)}
           />
         </label>
-        {!canPost && (
+        {(reopens || resumes) && (
           <p className="muted">
-            Only the assigned analyst or admin can post public comments on this incident.
+            {visibility === 'internal'
+              ? 'Your internal note will not change the incident status.'
+              : reopens
+                ? 'Your public reply will reopen the investigation.'
+                : 'Your public reply will resume the investigation.'}
           </p>
         )}
-        {incident.reporter_id === user?.id &&
-          (incident.status === 'awaiting_reporter' || incident.status === 'resolved') && (
-            <p className="muted">
-              {visibility === 'internal'
-                ? 'Your internal note will not change the incident status.'
-                : incident.status === 'resolved'
-                  ? 'Your public reply will reopen the investigation.'
-                  : 'Your public reply will resume the investigation.'}
-            </p>
-          )}
+        {postError && (
+          <p className="notice notice-error" role="alert">
+            {postError}
+          </p>
+        )}
+        {posted && (
+          <p role="status" className="notice notice-success">
+            {posted}
+          </p>
+        )}
         <button
           type="submit"
           className="button button-primary"
           disabled={busy || pending || !text.trim() || !canPost}
         >
-          Post comment
+          {busy ? 'Posting…' : 'Post comment'}
         </button>
       </form>
-      <div className="incident-thread">
-        <h3>Conversation</h3>
-        {comments.length === 0 ? (
-          <p className="muted">No comments yet.</p>
-        ) : (
-          <ul className="activity-list">
-            {comments.map((c) => (
-              <li key={c.id}>
-                <div className="workflow-row">
-                  <strong>
-                    {c.author_id === user?.id ? 'You' : `User ${c.author_id.slice(0, 8)}`}
-                  </strong>
-                  <span className="muted">
-                    {c.visibility === 'internal' ? 'Internal · staff only' : 'Public'} ·{' '}
-                    {localTime(c.created_at)}
-                  </span>
-                </div>
-                <p className="text-preserved">{c.text}</p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
     </section>
   );
 }

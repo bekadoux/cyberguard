@@ -92,7 +92,7 @@ export function AssignmentPicker({
             </select>
           </label>
           {page.users.length === 0 && <p>No matching active analysts.</p>}
-          <div className="workflow-actions incident-assignment-actions">
+          <div className="workflow-actions">
             {page.next_cursor && sameSearch && (
               <button
                 type="button"

@@ -38,13 +38,12 @@ export function ConfirmedFields({
   const dirty = Object.keys(patch).length > 0;
   return (
     <form
-      className="workflow-form incident-confirmed-fields"
+      className="workflow-form"
       onSubmit={(event) => {
         event.preventDefault();
         if (dirty && !disabled) save(patch);
       }}
     >
-      <h3>Edit confirmed fields</h3>
       <p className="muted">
         Category and severity are human decisions. The original report cannot be edited.
       </p>

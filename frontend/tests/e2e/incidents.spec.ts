@@ -505,7 +505,7 @@ test('opens read-only detail and returns to the same list filters', async ({ pag
   expect(await page.locator('.incident-description').textContent()).toBe(
     detail.description,
   );
-  await expect(page.getByText('Unassigned', { exact: true })).toBeVisible();
+  await expect(page.locator('.incident-heading-meta')).toContainText('Unassigned');
   await expect(page.getByText('No resolution has been recorded.')).toBeVisible();
   await expect(page.locator('.incident-heading-badges')).not.toContainText('P2 · High');
   await page.getByRole('link', { name: 'Discussion', exact: true }).click();
@@ -526,30 +526,33 @@ test('keeps Overview compact and makes the reporter sections directly reachable'
   await page.goto(`/incidents/${first.id}`);
   const nav = page.getByRole('navigation', { name: 'Incident sections' });
   const original = page.getByRole('region', { name: 'Original report' });
-  const facts = page.getByRole('complementary', { name: 'Incident information' });
+  const facts = page.getByRole('region', { name: 'Confirmed incident details' });
+  const actions = page.getByRole('region', { name: 'Next steps' });
   await expect(original).toBeInViewport();
   const desktopReport = (await original.boundingBox())!;
-  const desktopFacts = (await facts.boundingBox())!;
-  expect(desktopFacts.x).toBeGreaterThan(desktopReport.x);
-  expect(desktopFacts.y).toBeCloseTo(desktopReport.y, 0);
-  await expect(nav.getByRole('link')).toHaveText([
-    'Overview',
-    'Discussion',
-    'Status history',
-  ]);
+  const desktopRail = (await actions.boundingBox())!;
+  expect(desktopRail.x).toBeGreaterThan(desktopReport.x);
+  expect(desktopRail.y).toBeCloseTo(desktopReport.y, 0);
+  await expect(nav.getByRole('link')).toHaveText(['Overview', 'Discussion', 'History']);
   await expect(page.getByRole('heading', { name: 'Status history' })).toHaveCount(0);
   await page.setViewportSize({ width: 375, height: 667 });
   expect((await facts.boundingBox())!.y).toBeGreaterThan(
     (await original.boundingBox())!.y,
   );
+  expect((await actions.boundingBox())!.y).toBeLessThan(
+    (await original.boundingBox())!.y,
+  );
   await nav.getByRole('link', { name: 'Discussion' }).press('Enter');
   await expect(page).toHaveURL(/\?tab=discussion$/);
-  await expect(page.getByLabel('Your message')).toBeInViewport();
+  await expect(page.getByRole('heading', { name: 'Public discussion' })).toBeVisible();
+  await page.getByRole('link', { name: 'Jump to reply' }).click();
+  await expect(page.getByLabel('Your message')).toBeFocused();
   await expect(original).toBeHidden();
   await expect(nav.getByRole('link', { name: 'Discussion' })).toHaveAttribute(
     'aria-current',
     'page',
   );
+  await page.goBack();
   await page.goBack();
   await expect(original).toBeVisible();
 });
@@ -592,20 +595,20 @@ test('updates the incident status and reporter timeline after a public reply', a
   });
 
   await page.goto(`/incidents/${first.id}`);
-  await expect(page.locator('.page-heading').getByText('Action needed')).toBeVisible();
-  const historyTab = page.getByRole('link', { name: 'Status history' });
+  await expect(page.locator('.incident-header').getByText('Action needed')).toBeVisible();
+  const historyTab = page.getByRole('link', { name: 'History', exact: true });
   await historyTab.click();
   const events = page
     .getByRole('region', { name: 'Status history' })
     .getByRole('listitem');
   await expect(events).toHaveText([/^Awaiting reporter/]);
   await page.getByRole('link', { name: 'Go to discussion' }).click();
-  await expect(page).toHaveURL(/#comments-heading$/);
-  await expect(page.getByRole('heading', { name: 'Public discussion' })).toBeFocused();
+  await expect(page).toHaveURL(/#incident-message$/);
+  await expect(page.getByLabel('Your message')).toBeFocused();
   await page.getByLabel('Your message').fill('Synthetic follow-up');
   await page.getByRole('button', { name: 'Post comment' }).click();
   await expect(
-    page.locator('.page-heading').getByText('Investigating', { exact: true }),
+    page.locator('.incident-header').getByText('Investigating', { exact: true }),
   ).toBeVisible();
   await historyTab.click();
   await expect(events).toHaveText([/^Investigating/, /^Awaiting reporter/]);
@@ -627,7 +630,50 @@ test('focuses a linked incident section once the report loads', async ({ page })
   await page.goto(`/incidents/${first.id}#comments-heading`);
   await expect(page.getByText('Loading incident…')).toBeVisible();
   release();
-  await expect(page.getByRole('heading', { name: 'Public discussion' })).toBeFocused();
+  await expect(page.getByLabel('Your message')).toBeFocused();
+});
+
+test('keeps workflow prerequisites and drafts reachable on mobile', async ({ page }) => {
+  await identity(page, analyst);
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.route(`**/api/incidents/${first.id}`, (route) =>
+    route.fulfill({
+      json: {
+        incident: {
+          ...detail,
+          status: 'investigating',
+          assigned_analyst_id: analyst.id,
+          assigned_analyst: analyst,
+        },
+      },
+    }),
+  );
+  await page.route(`**/api/incidents/${first.id}/transition`, (route) =>
+    route.fulfill({ status: 409, json: { error: { code: 'conflict' } } }),
+  );
+  await page.goto(`/incidents/${first.id}`);
+  await expect(page.getByRole('button', { name: 'Mark resolved' })).toBeDisabled();
+  await expect(
+    page.getByText('Save a resolution note before resolving the incident.'),
+  ).toBeVisible();
+  const action = page.getByRole('button', {
+    name: 'Request reporter reply',
+    exact: true,
+  });
+  await action.click();
+  const sheet = page.getByRole('dialog', { name: 'Request reporter reply' });
+  await expect(sheet).toBeVisible();
+  expect((await sheet.boundingBox())?.width).toBe(375);
+  await sheet.getByLabel('Reason (optional)').fill('Waiting for a copy of the email');
+  await sheet.getByRole('button', { name: 'Request reporter reply' }).click();
+  await expect(sheet.getByRole('alert')).toContainText('unanswered public question');
+  await sheet.getByRole('link', { name: 'Discussion' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByLabel('Your message')).toBeFocused();
+  await action.click();
+  await expect(sheet.getByLabel('Reason (optional)')).toHaveValue(
+    'Waiting for a copy of the email',
+  );
 });
 
 for (const [status, label] of [
@@ -658,17 +704,18 @@ for (const [status, label] of [
 
     await page.goto(`/incidents/${first.id}`);
     await page.getByRole('link', { name: 'Review options' }).click();
-    await page.getByLabel('Next action').selectOption(status);
+    const action = status === 'closed' ? 'Confirm and close' : 'Request another review';
+    await page.getByRole('button', { name: action, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: action });
     if (status === 'investigating') {
       await page.getByLabel('Reason (required)', { exact: true }).fill('Still affected');
     }
-    await page.getByRole('button', { name: 'Apply transition' }).press('Enter');
+    await dialog.getByRole('button', { name: action, exact: true }).press('Enter');
     await expect(
-      page.locator('.page-heading').getByText(label, { exact: true }),
+      page.locator('.incident-header').getByText(label, { exact: true }),
     ).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Resolution options' })).toHaveCount(
-      0,
-    );
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', { name: action, exact: true })).toHaveCount(0);
     const confirmation = page.getByRole('status').filter({
       hasText: 'Incident status updated.',
     });
@@ -700,12 +747,12 @@ for (const role of ['analyst', 'admin'] as const) {
     const badges = page.locator('.incident-heading-badges');
     await expect(badges.getByText('Submitted', { exact: true })).toBeVisible();
     await expect(badges.getByText('P2 · High', { exact: true })).toBeVisible();
-    await expect(
-      page.getByText('Analyst account unavailable', { exact: true }),
-    ).toBeVisible();
+    await expect(page.locator('.incident-heading-meta')).toContainText(
+      'Analyst account unavailable',
+    );
     await expect(
       page
-        .locator('.incident-report-content')
+        .getByRole('region', { name: 'Resolution' })
         .getByText('Full reporter-facing outcome.', {
           exact: true,
         }),
@@ -716,9 +763,11 @@ for (const role of ['analyst', 'admin'] as const) {
     await expect(badges.getByText('P1 · Critical', { exact: true })).toBeVisible();
     await page.getByRole('link', { name: 'History', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Status history' })).toBeVisible();
+    await page.getByRole('link', { name: 'Staff audit' }).click();
     await expect(
       page.getByRole('heading', { name: 'Staff audit history' }),
     ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Status history' })).toBeHidden();
   });
 }
 
@@ -775,13 +824,20 @@ test('searches and pages active analysts without discarding incident drafts', as
     return r.fulfill({ json: { updated: true } });
   });
   await page.goto(`/incidents/${first.id}`);
-  await page.getByRole('link', { name: 'Workflow', exact: true }).click();
-  await page.getByText('Assign / reassign', { exact: true }).click();
-  await expect(page.getByText('No matching active analysts.')).toBeVisible();
+  const edit = page.getByRole('button', { name: 'Edit confirmed fields' });
+  const assign = page.getByRole('button', { name: 'Assign / reassign' });
+  const close = page.getByRole('button', { name: 'Close action' });
+  await edit.click();
   await page.getByLabel('Resolution note').fill('Unsubmitted note');
+  await close.click();
   await expect(page.getByLabel('Archive reason')).toBeHidden();
-  await page.getByText('Archive incident', { exact: true }).click();
+  await page.getByText('More actions', { exact: true }).click();
+  const archive = page.getByRole('button', { name: 'Archive incident', exact: true });
+  await archive.click();
   await page.getByLabel('Archive reason').fill('Unsubmitted reason');
+  await close.click();
+  await assign.click();
+  await expect(page.getByText('No matching active analysts.')).toBeVisible();
   await page.getByLabel('Username prefix').fill('sam');
   await page.getByRole('button', { name: 'Search analysts' }).click();
   await page.getByRole('button', { name: 'Next analysts' }).click();
@@ -792,8 +848,13 @@ test('searches and pages active analysts without discarding incident drafts', as
     { eligible: 'analyst', limit: '50', q: 'sam' },
     { eligible: 'analyst', limit: '50', q: 'sam', cursor: 'sam_1' },
   ]);
-  await expect(page.getByLabel('Resolution note')).toHaveValue('Unsubmitted note');
+  await archive.click();
   await expect(page.getByLabel('Archive reason')).toHaveValue('Unsubmitted reason');
+  await close.click();
+  await edit.click();
+  await expect(page.getByLabel('Resolution note')).toHaveValue('Unsubmitted note');
+  await close.click();
+  await assign.click();
   await page.getByLabel('Username prefix').fill('alex');
   await page.getByRole('button', { name: 'Search analysts' }).click();
   await expect(page.getByText('No matching active analysts.')).toBeVisible();
@@ -963,10 +1024,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
       await page
-        .getByRole('heading', { name: 'Incident information' })
+        .getByRole('heading', { name: 'Confirmed incident details' })
         .scrollIntoViewIfNeeded();
       await expect(
-        page.getByRole('heading', { name: 'Incident information' }),
+        page.getByRole('heading', { name: 'Confirmed incident details' }),
       ).toBeInViewport();
     }
     expect(await auditIncidents(browserName, baseURL!, colorScheme, 'detail')).toEqual(
