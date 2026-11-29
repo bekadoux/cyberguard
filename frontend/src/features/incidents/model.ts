@@ -56,11 +56,13 @@ export type IncidentDetail = IncidentSummary & {
   description: string;
   affected_system: string | null;
   resolution_note: string | null;
+  reporter_username?: string | null;
   assigned_analyst: { id: string; username: string | null } | null;
 };
 export type IncidentFilters = {
   status: IncidentStatus | '';
   category: IncidentCategory | '';
+  aiRecommendation: 'none' | '';
 };
 
 export const isUUID = (value: unknown): value is string =>
@@ -137,7 +139,10 @@ export function parseDetail(data: unknown): IncidentDetail {
   if (
     typeof row.description !== 'string' ||
     (row.affected_system !== null && typeof row.affected_system !== 'string') ||
-    (row.resolution_note !== null && typeof row.resolution_note !== 'string')
+    (row.resolution_note !== null && typeof row.resolution_note !== 'string') ||
+    ('reporter_username' in row &&
+      row.reporter_username !== null &&
+      typeof row.reporter_username !== 'string')
   )
     return invalidResponse();
   let assigned: IncidentDetail['assigned_analyst'] = null;
@@ -157,6 +162,9 @@ export function parseDetail(data: unknown): IncidentDetail {
     description: row.description,
     affected_system: row.affected_system,
     resolution_note: row.resolution_note,
+    ...('reporter_username' in row
+      ? { reporter_username: row.reporter_username as string | null }
+      : {}),
     assigned_analyst: assigned,
   };
 }
@@ -169,19 +177,16 @@ export function incidentListBackLink(state: unknown): string {
 
 export function readFilters(params: URLSearchParams): IncidentFilters | null {
   for (const [key, value] of params) {
-    if (
-      params.getAll(key).length !== 1 ||
-      !value ||
-      (key === 'status'
-        ? !hasLabel(statusLabels, value)
-        : key === 'category'
-          ? !hasLabel(categoryLabels, value)
-          : true)
-    )
-      return null;
+    if (params.getAll(key).length !== 1 || !value) return null;
+    if (key === 'status' && hasLabel(statusLabels, value)) continue;
+    if (key === 'category' && hasLabel(categoryLabels, value)) continue;
+    if (key === 'ai_recommendation' && value === 'none') continue;
+    return null;
   }
   return {
     status: (params.get('status') ?? '') as IncidentFilters['status'],
     category: (params.get('category') ?? '') as IncidentFilters['category'],
+    aiRecommendation: (params.get('ai_recommendation') ??
+      '') as IncidentFilters['aiRecommendation'],
   };
 }

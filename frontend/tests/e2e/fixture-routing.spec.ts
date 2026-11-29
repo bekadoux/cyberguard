@@ -37,7 +37,7 @@ test('keeps Go and AI reads on the fixture instead of expiring its session elsew
       return route.fulfill({ status: 401, json: { detail: 'Unknown dev session' } });
     });
     await routeFixtureServices(page, new URL(`http://127.0.0.1:${address.port}`));
-    await page.goto(`/incidents/${first.id}`);
+    await page.goto(`/incidents/${first.id}?tab=assessment`);
     await expect(page.getByRole('heading', { name: 'Draft summary' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible();
     expect(outsideReads).toBe(0);

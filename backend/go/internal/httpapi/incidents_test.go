@@ -132,7 +132,7 @@ func TestIncidentHTTPCreateListDetail(t *testing.T) {
 	}
 	item := incidentJSON(t, w)["incident"].(map[string]any)
 	id := item["id"].(string)
-	if item["reporter_id"] != f.users.user.ID.String() || item["status"] != "submitted" || item["category"] != nil || item["assigned_analyst"] != nil || w.Header().Get("Location") != "/incidents/"+id {
+	if item["reporter_id"] != f.users.user.ID.String() || item["reporter_username"] != f.users.user.Username || item["status"] != "submitted" || item["category"] != nil || item["assigned_analyst"] != nil || w.Header().Get("Location") != "/incidents/"+id {
 		t.Fatal("incorrect server-managed fields")
 	}
 	if _, exists := item["severity"]; exists {
@@ -140,7 +140,7 @@ func TestIncidentHTTPCreateListDetail(t *testing.T) {
 	}
 	w = authRequest(f.router, http.MethodGet, "/incidents", "", cookie)
 	list := incidentJSON(t, w)
-	if w.Code != 200 || len(list["incidents"].([]any)) != 1 || list["next_cursor"] != nil || strings.Contains(w.Body.String(), `"description"`) || len(w.Result().Cookies()) != 0 {
+	if w.Code != 200 || len(list["incidents"].([]any)) != 1 || list["next_cursor"] != nil || strings.Contains(w.Body.String(), `"description"`) || strings.Contains(w.Body.String(), `"reporter_username"`) || len(w.Result().Cookies()) != 0 {
 		t.Fatal("unsafe list response")
 	}
 	w = authRequest(f.router, http.MethodGet, "/incidents/"+id, "", cookie)
@@ -291,15 +291,16 @@ func TestIncidentHTTPAuthenticationAndFailures(t *testing.T) {
 	}
 }
 
-type incidentAssignedUsers struct {
+type incidentLookupUsers struct {
 	auth.Users
-	id  pgtype.UUID
-	err error
+	id      pgtype.UUID
+	account identity.User
+	err     error
 }
 
-func (u incidentAssignedUsers) GetUserByID(ctx context.Context, id pgtype.UUID) (identity.User, error) {
+func (u incidentLookupUsers) GetUserByID(ctx context.Context, id pgtype.UUID) (identity.User, error) {
 	if id == u.id {
-		return identity.User{}, u.err
+		return u.account, u.err
 	}
 	return u.Users.GetUserByID(ctx, id)
 }
@@ -313,7 +314,7 @@ func TestIncidentHTTPAssignedAnalystLookupIsSafe(t *testing.T) {
 	q.items[0].AssignedAnalystID = assigned
 	for _, failure := range []error{pgx.ErrNoRows, errors.New("sensitive identity failure")} {
 		router := NewRouter(testLogger(), nil, time.Second)
-		api, err := NewIncidentAPI(q, incidentAssignedUsers{Users: f.users, id: assigned, err: failure}, f.app)
+		api, err := NewIncidentAPI(q, incidentLookupUsers{Users: f.users, id: assigned, err: failure}, f.app)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -329,6 +330,38 @@ func TestIncidentHTTPAssignedAnalystLookupIsSafe(t *testing.T) {
 		if len(w.Result().Cookies()) != 0 {
 			t.Fatal("lookup response emitted cookie")
 		}
+	}
+}
+
+func TestIncidentHTTPReporterUsernameIsScopedToVisibleDetail(t *testing.T) {
+	f, q, cookie := incidentFixture(t)
+	if authRequest(f.router, http.MethodPost, "/incidents", validIncident, cookie).Code != 201 {
+		t.Fatal("create failed")
+	}
+	reporter := identity.User{
+		ID: incidentID(123), Username: "case_reporter", PasswordHash: "private-hash",
+	}
+	q.items[0].ReporterID = reporter.ID
+	router := NewRouter(testLogger(), nil, time.Second)
+	api, err := NewIncidentAPI(q, incidentLookupUsers{Users: f.users, id: reporter.ID, account: reporter}, f.app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api.Mount(router)
+	path := "/incidents/" + q.items[0].ID.String()
+	w := authRequest(router, http.MethodGet, path, "", cookie)
+	if w.Code != 404 || strings.Contains(w.Body.String(), reporter.Username) {
+		t.Fatal("reporter username leaked on an inaccessible incident")
+	}
+
+	f.users.user.Role = "analyst"
+	f.users.user.AuthVersion++
+	login := authRequest(f.router, http.MethodPost, "/auth/login", validLogin, nil)
+	cookie = sessionCookie(t, login, f.app.sessions.Cookie.Name)
+	w = authRequest(router, http.MethodGet, path, "", cookie)
+	if w.Code != 200 || incidentJSON(t, w)["incident"].(map[string]any)["reporter_username"] != reporter.Username ||
+		strings.Contains(w.Body.String(), reporter.PasswordHash) || len(w.Result().Cookies()) != 0 {
+		t.Fatal("visible detail did not return a safe reporter identity")
 	}
 }
 

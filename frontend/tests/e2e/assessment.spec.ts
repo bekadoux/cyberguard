@@ -20,13 +20,21 @@ test('renders stored advisory output without changing confirmed incident fields'
     return route.fulfill({ json: completedAssessment });
   });
   await page.goto(`/incidents/${first.id}`);
+  await expect(
+    page
+      .getByRole('region', { name: 'Confirmed incident details' })
+      .getByText('Not assessed', { exact: true })
+      .first(),
+  ).toBeVisible();
+  await expect(
+    page.locator('.incident-heading-badges').getByText('Severity: Not assessed'),
+  ).toBeVisible();
+  expect(reads).toBe(0);
+  await page.getByRole('link', { name: 'AI Assessment', exact: true }).click();
   const panel = page.getByTestId('assessment-panel');
   await expect(panel.getByRole('heading', { name: 'Draft summary' })).toBeVisible();
   await expect(panel).toContainText('Unconfirmed working hypotheses');
   await expect(panel).toContainText('Phishing / social engineering');
-  await expect(
-    page.locator('.incident-metadata').getByText('Not assessed', { exact: true }),
-  ).toHaveCount(2);
   await expect(panel.getByRole('heading', { name: 'Reported indicators' })).toBeVisible();
   await panel.getByRole('button', { name: 'Category scores' }).click();
   await expect(panel).toContainText('not calibrated probabilities');
@@ -73,7 +81,7 @@ test('Kev abstention is explicit and cannot be accepted by human review', async 
       },
     }),
   );
-  await page.goto(`/incidents/${first.id}`);
+  await page.goto(`/incidents/${first.id}?tab=assessment`);
   const panel = page.getByTestId('assessment-panel');
   await expect(panel.getByRole('heading', { name: 'No recommendation' })).toBeVisible();
   await expect(
@@ -129,15 +137,31 @@ test('preserves sibling drafts, patches only changed fields, and reloads the sav
     return r.fulfill({ json: { updated: true } });
   });
   await page.goto(`/incidents/${first.id}`);
+  const nav = page.getByRole('navigation', { name: 'Incident sections' });
+  const discussion = nav.getByRole('link', { name: 'Discussion' });
+  const assessment = nav.getByRole('link', { name: 'AI Assessment' });
+  const edit = page.getByRole('button', { name: 'Edit confirmed fields' });
+  const falsePositive = page.getByRole('button', {
+    name: 'Mark false positive',
+    exact: true,
+  });
+  const close = page.getByRole('button', { name: 'Close action' });
+  const start = page.getByRole('button', { name: 'Start investigation' });
+  await expect(start).toBeDisabled();
+  await edit.click();
   const save = page.getByRole('button', { name: 'Save fields' });
   await expect(save).toBeDisabled();
   const system = page.getByLabel('Affected system');
   await system.fill('  Company email ');
   await expect(save).toBeDisabled();
   await system.fill('');
-  await page.getByLabel('Your message').fill('Unsaved discussion');
-  await page.getByLabel('Next action').selectOption('false_positive');
+  await close.click();
+  await falsePositive.click();
   await page.getByLabel('Reason (required)', { exact: true }).fill('Unsaved transition');
+  await close.click();
+  await discussion.click();
+  await page.getByLabel('Your message').fill('Unsaved discussion');
+  await assessment.click();
   const reviewForm = page.getByRole('form', { name: 'AI feedback review' });
   await reviewForm.getByLabel('Reason (optional)').fill('Analyst confirmed');
   await page.getByRole('button', { name: 'Refresh assessment' }).click();
@@ -147,6 +171,8 @@ test('preserves sibling drafts, patches only changed fields, and reloads the sav
   await reviewForm.getByRole('button', { name: 'Save human decision' }).click();
   const recorded = page.getByRole('region', { name: 'Recorded human review' });
   await expect(recorded).toContainText('Analyst confirmed');
+  await expect(start).toBeEnabled();
+  await edit.click();
   await expect(page.getByRole('combobox', { name: 'Category', exact: true })).toHaveValue(
     'phishing',
   );
@@ -157,19 +183,27 @@ test('preserves sibling drafts, patches only changed fields, and reloads the sav
     ),
     save.click(),
   ]);
-  await expect(save).toBeDisabled();
+  await expect(page.getByRole('dialog')).toBeHidden();
   expect(patches).toEqual([{ affected_system: null }]);
-  await expect(page.getByLabel('Your message')).toHaveValue('Unsaved discussion');
+  await edit.click();
+  await expect(save).toBeDisabled();
+  await close.click();
+  await falsePositive.click();
   await expect(page.getByLabel('Reason (required)')).toHaveValue('Unsaved transition');
+  await close.click();
+  await discussion.click();
+  await expect(page.getByLabel('Your message')).toHaveValue('Unsaved discussion');
+  await assessment.click();
   await page.reload();
   await expect(recorded).toContainText('accepted');
   await expect(recorded).toContainText('Phishing / social engineering');
   await expect(reviewForm).toHaveCount(0);
-  await expect(page.getByLabel('Your message')).toHaveValue('');
   job = { ...job, id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee' };
   await page.getByRole('button', { name: 'Refresh assessment' }).click();
   await expect(reviewForm).toBeVisible();
   await expect(recorded).toHaveCount(0);
+  await discussion.click();
+  await expect(page.getByLabel('Your message')).toHaveValue('');
 });
 
 test('keeps review read failures distinct from an unreviewed job and displays terminal decisions', async ({
@@ -197,7 +231,7 @@ test('keeps review read failures distinct from an unreviewed job and displays te
           },
         }),
   );
-  await page.goto(`/incidents/${first.id}`);
+  await page.goto(`/incidents/${first.id}?tab=assessment`);
   await expect(page.getByText(/Unable to load human review/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save human decision' })).toHaveCount(0);
   failed = false;
@@ -247,7 +281,7 @@ test('recovers a concurrent review and keeps it read-only after reassignment', a
     reviewed = true;
     return r.fulfill({ status: 409, json: { error: { code: 'conflict' } } });
   });
-  await page.goto(`/incidents/${first.id}`);
+  await page.goto(`/incidents/${first.id}?tab=assessment`);
   await page.getByRole('button', { name: 'Save human decision' }).click();
   await expect(page.getByText('Reason: Independent review')).toBeVisible();
   const eligibleReads = reads;
@@ -258,20 +292,37 @@ test('recovers a concurrent review and keeps it read-only after reassignment', a
     }
     return r.fulfill({ json: { comments: [] } });
   });
+  await page.getByRole('link', { name: 'Discussion', exact: true }).click();
   await page.getByLabel('Your message').fill('Public follow-up');
   await page.getByRole('button', { name: 'Post comment' }).click();
-  await expect(
-    page.getByRole('region', { name: 'Assignment and next steps' }),
-  ).toContainText('Unassigned');
+  await expect(page.locator('.incident-heading-meta')).toContainText('Unassigned');
+  await page.getByRole('link', { name: 'AI Assessment', exact: true }).click();
   await expect(page.getByText('Reason: Independent review')).toBeVisible();
   await expect(page.getByRole('form', { name: 'AI feedback review' })).toHaveCount(0);
   expect(reads).toBe(eligibleReads);
 });
 
-test('an unassigned analyst can read a saved review but cannot review a new job', async ({
+test('an unassigned analyst can read a saved review and claim the incident to review a new job', async ({
   page,
 }) => {
   let job = completedAssessment.job;
+  let claimed = false;
+  await page.route(`**/api/incidents/${first.id}`, (route) =>
+    route.fulfill({
+      json: {
+        incident: {
+          ...detail,
+          status: claimed ? 'triage' : 'submitted',
+          assigned_analyst_id: claimed ? analyst.id : null,
+          assigned_analyst: claimed ? analyst : null,
+        },
+      },
+    }),
+  );
+  await page.route(`**/api/incidents/${first.id}/claim`, (route) => {
+    claimed = true;
+    return route.fulfill({ json: { status: 'triage', assigned_analyst_id: analyst.id } });
+  });
   await page.route('**/ai/incidents/*/assessment', (r) =>
     r.fulfill({ json: { ...completedAssessment, job } }),
   );
@@ -289,7 +340,7 @@ test('an unassigned analyst can read a saved review but cannot review a new job'
       },
     }),
   );
-  await page.goto(`/incidents/${first.id}`);
+  await page.goto(`/incidents/${first.id}?tab=assessment`);
   const recorded = page.getByRole('region', { name: 'Recorded human review' });
   const form = page.getByRole('form', { name: 'AI feedback review' });
   await expect(recorded).toContainText('Recorded by the assigned analyst');
@@ -302,6 +353,11 @@ test('an unassigned analyst can read a saved review but cannot review a new job'
   await expect(page.getByText('Loading human review…')).toHaveCount(0);
   await expect(recorded).toHaveCount(0);
   await expect(form).toHaveCount(0);
+  const readOnly = page.getByRole('region', { name: 'Human review', exact: true });
+  await expect(readOnly).toContainText('Claim this incident to submit a human review.');
+  await page.getByRole('button', { name: 'Claim incident' }).click();
+  await expect(form.getByLabel('Decision')).toBeVisible();
+  await expect(readOnly).toHaveCount(0);
 });
 for (const role of ['employee', 'analyst', 'admin'] as const) {
   test(`applies ${role} assessment access on the reporter's own record`, async ({
@@ -318,9 +374,14 @@ for (const role of ['employee', 'analyst', 'admin'] as const) {
       reads++;
       return route.fulfill({ json: completedAssessment });
     });
-    await page.goto(`/incidents/${first.id}`);
+    await page.goto(`/incidents/${first.id}?tab=assessment`);
     await expect(page.getByRole('heading', { name: first.title })).toBeVisible();
     if (role === 'employee') {
+      await expect(page.getByRole('link', { name: 'AI assessment' })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Overview' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
       await expect(page.getByTestId('assessment-panel')).toHaveCount(0);
       expect(reads).toBe(0);
       expect(reviewReads).toBe(0);
@@ -348,7 +409,7 @@ test('refreshes queued/running/completed states only on explicit request', async
           : { job: { ...completedAssessment.job, status: state }, result: null },
     });
   });
-  await page.goto(`/incidents/${first.id}`);
+  await page.goto(`/incidents/${first.id}?tab=assessment`);
   const panel = page.getByTestId('assessment-panel');
   await expect(panel).toContainText('Waiting for a worker');
   const initialReads = reads;
@@ -380,7 +441,7 @@ test('labels fake output prominently and renders model text literally', async ({
       },
     }),
   );
-  await page.goto(`/incidents/${first.id}`);
+  await page.goto(`/incidents/${first.id}?tab=assessment`);
   const panel = page.getByTestId('assessment-panel');
   await expect(panel).toContainText('Test fixture — not AI output.');
   await expect(panel.getByText(hostile, { exact: true })).toBeVisible();
@@ -393,7 +454,7 @@ for (const status of [403, 404, 503]) {
     await page.route('**/ai/incidents/*/assessment', (route) =>
       route.fulfill({ status, json: { detail: 'sensitive upstream diagnostic' } }),
     );
-    await page.goto(`/incidents/${first.id}`);
+    await page.goto(`/incidents/${first.id}?tab=assessment`);
     await expect(page.getByRole('heading', { name: first.title })).toBeVisible();
     const panel = page.getByTestId('assessment-panel');
     await expect(panel.getByRole('status')).toContainText(
@@ -421,7 +482,7 @@ test('shows terminal failure safely without inventing a retry mutation', async (
       },
     }),
   );
-  await page.goto(`/incidents/${first.id}`);
+  await page.goto(`/incidents/${first.id}?tab=assessment`);
   const panel = page.getByTestId('assessment-panel');
   await expect(panel).toContainText('could not be completed');
   await expect(panel).not.toContainText('internal_error');
@@ -431,7 +492,7 @@ test('invalidates the current session on an assessment 401', async ({ page }) =>
   await page.route('**/ai/incidents/*/assessment', (route) =>
     route.fulfill({ status: 401, json: { detail: 'expired' } }),
   );
-  await page.goto(`/incidents/${first.id}`);
+  await page.goto(`/incidents/${first.id}?tab=assessment`);
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 });
 test('discards late assessment content after shared-cookie identity changes', async ({
@@ -445,7 +506,7 @@ test('discards late assessment content after shared-cookie identity changes', as
     await gate;
     await route.fulfill({ json: completedAssessment }).catch(() => {});
   });
-  await page.goto(`/incidents/${first.id}`);
+  await page.goto(`/incidents/${first.id}?tab=assessment`);
   await expect(page.getByTestId('assessment-panel')).toContainText('Loading assessment');
   await identity(page, employee);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
@@ -467,7 +528,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     );
     for (const width of [1280, 375, 320]) {
       await page.setViewportSize({ width, height: 667 });
-      await page.goto(`/incidents/${first.id}`);
+      await page.goto(`/incidents/${first.id}?tab=assessment`);
       await expect(page.getByRole('heading', { name: 'Draft summary' })).toBeVisible();
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),

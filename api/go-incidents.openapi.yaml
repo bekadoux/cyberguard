@@ -116,6 +116,15 @@ paths:
           name: category
           schema:
             $ref: '#/components/schemas/IncidentCategory'
+        - in: query
+          name: ai_recommendation
+          description: >-
+            Staff only. Selects incidents whose completed initial real assessment has
+            no suggested category. Missing, pending, failed, and synthetic assessments
+            do not match. Employees receive 403.
+          schema:
+            type: string
+            enum: [none]
       responses:
         '200':
           description: Permitted summaries; empty collection is [], not null.
@@ -248,7 +257,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/IncidentFields'
         - type: object
-          required: [description, affected_system, resolution_note, assigned_analyst]
+          required: [description, affected_system, resolution_note, reporter_username, assigned_analyst]
           properties:
             description:
               type: string
@@ -259,6 +268,9 @@ components:
             resolution_note:
               type: [string, 'null']
               description: Full reporter-facing resolution, not internal technical notes.
+            reporter_username:
+              type: [string, 'null']
+              description: Username of the reporter on a visible incident; null if the account is unavailable.
             assigned_analyst:
               oneOf:
                 - type: 'null'

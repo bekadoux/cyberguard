@@ -62,14 +62,19 @@ describe('incident summary contract', () => {
     'status=submitted&status=resolved',
     'severity=high',
     'category=invalid',
+    'ai_recommendation=',
+    'ai_recommendation=invalid',
+    'ai_recommendation=none&ai_recommendation=none',
     'sort=title',
   ])('rejects unsupported URL filters %s', (query) => {
     expect(readFilters(new URLSearchParams(query))).toBeNull();
   });
   it('accepts only implemented filters', () => {
     expect(
-      readFilters(new URLSearchParams('status=submitted&category=phishing')),
-    ).toEqual({ status: 'submitted', category: 'phishing' });
+      readFilters(
+        new URLSearchParams('status=submitted&category=phishing&ai_recommendation=none'),
+      ),
+    ).toEqual({ status: 'submitted', category: 'phishing', aiRecommendation: 'none' });
   });
 });
 
@@ -79,6 +84,7 @@ describe('incident detail contract', () => {
       ...detail,
       description: '  Original\n\nŽiadne údaje 🔒  ',
       resolution_note: 'Full resolution\nSecond line',
+      reporter_username: 'employee_a',
     };
     expect(parseDetail({ incident: original })).toEqual(original);
   });
@@ -98,6 +104,7 @@ describe('incident detail contract', () => {
     { ...detail, assigned_analyst: undefined },
     { ...detail, assigned_analyst_id: analyst.id },
     { ...detail, resolution_note: 17 },
+    { ...detail, reporter_username: 17 },
   ])('rejects incomplete detail instead of partially rendering it', (incident) => {
     expect(() => parseDetail({ incident })).toThrow('invalid_response');
   });
@@ -107,6 +114,9 @@ describe('incident detail contract', () => {
     ).toBe('/incidents?status=submitted&category=phishing');
     expect(incidentListBackLink({ listSearch: 'https://evil.invalid' })).toBe(
       '/incidents',
+    );
+    expect(incidentListBackLink({ listSearch: 'ai_recommendation=none' })).toBe(
+      '/incidents?ai_recommendation=none',
     );
     expect(incidentListBackLink(null)).toBe('/incidents');
   });

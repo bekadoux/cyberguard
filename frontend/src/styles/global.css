@@ -1,11 +1,13 @@
 * {
   box-sizing: border-box;
 }
+:root {
+  background: var(--bg);
+  color: var(--text);
+}
 body {
   margin: 0;
   min-width: 320px;
-  background: var(--background);
-  color: var(--text);
 }
 button,
 input,
@@ -24,7 +26,7 @@ button:disabled {
   opacity: 0.65;
 }
 a {
-  color: var(--accent);
+  color: var(--primary-text);
 }
 button,
 input,
@@ -33,8 +35,8 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 :focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 4px;
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
 }
 h1,
 h2,
@@ -70,30 +72,35 @@ button svg {
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
+}
+.brand-label {
+  min-width: 0;
 }
 .brand-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 46px;
-  height: 46px;
-  background: var(--accent-subtle);
-  border-radius: 12px;
-  color: var(--accent);
+  flex-shrink: 0;
+  width: 32px;
 }
-.brand-name {
+.brand-wordmark {
   display: block;
-  font-size: 22px;
-  font-weight: 680;
-  letter-spacing: -0.7px;
+  width: 120px;
+  max-width: 100%;
+}
+.brand-mark,
+.brand-wordmark {
+  height: auto;
+  fill: var(--text);
+}
+.brand-accent {
+  fill: var(--primary-text);
 }
 .brand-description {
   display: block;
   margin-top: 3px;
   font-size: 11px;
   letter-spacing: 0.7px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 .eyebrow {
   display: block;
@@ -105,8 +112,8 @@ button svg {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: var(--text-secondary);
-  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  border: 1px solid var(--control-border);
   padding: 0 10px;
   border-radius: var(--radius);
   min-height: 38px;
@@ -116,15 +123,16 @@ button svg {
   padding: 8px 2px;
   border: 0;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--text);
   font-size: 12px;
 }
 .theme-segments {
   display: flex;
+  gap: 2px;
   min-width: 0;
   margin: 0;
-  padding: 0;
-  border: 1px solid var(--border);
+  padding: 2px;
+  border: 1px solid var(--control-border);
   border-radius: var(--radius);
   background: var(--surface);
 }
@@ -132,36 +140,30 @@ button svg {
   position: relative;
   cursor: pointer;
 }
-.theme-segments label + label {
-  border-inline-start: 1px solid var(--border);
-}
 .theme-segments span {
   display: grid;
   place-items: center;
   min-width: 44px;
   min-height: 44px;
   padding-inline: clamp(8px, 1.5vw, 18px);
-  color: var(--text-secondary);
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--text-muted);
   font-size: clamp(13px, 1.2vw, 16px);
 }
-.theme-segments label:first-of-type span {
-  border-radius: var(--radius) 0 0 var(--radius);
-}
-.theme-segments label:last-of-type span {
-  border-radius: 0 var(--radius) var(--radius) 0;
+.theme-segments label:hover span {
+  background: var(--surface-hover);
 }
 .theme-segments input:checked + span {
-  box-shadow: inset 0 0 0 1px var(--accent);
-  color: var(--text);
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-text);
   font-weight: 650;
-}
-.theme-segments label:hover span {
-  background: var(--surface-muted);
 }
 .theme-segments input:focus-visible + span {
   position: relative;
   z-index: 1;
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .button {
@@ -178,29 +180,42 @@ button svg {
   text-decoration: none;
 }
 .button-primary {
-  color: var(--accent-text);
-  background: var(--accent);
+  color: var(--on-primary);
+  background: var(--primary);
 }
-.button-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
+.button-primary:hover:not(:disabled),
+.button-primary:active:not(:disabled) {
+  background: var(--primary-hover);
 }
 .button-secondary {
   background: var(--surface);
-  border-color: var(--border);
+  border-color: var(--border-strong);
   color: var(--text);
 }
 .button-secondary:hover:not(:disabled) {
-  background: var(--surface-muted);
+  background: var(--surface-hover);
+}
+.button-secondary:active:not(:disabled) {
+  background: var(--primary-soft);
+}
+.button-danger {
+  background: var(--surface);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.button-danger:hover:not(:disabled),
+.button-danger:active:not(:disabled) {
+  background: var(--danger-surface);
 }
 .section-marker {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--accent);
-  background: var(--accent-subtle);
+  color: var(--primary-text);
+  background: var(--primary-soft);
   width: 44px;
   height: 44px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border);
   border-radius: 12px;
 }
 .notice {
@@ -208,8 +223,9 @@ button svg {
   align-items: flex-start;
   gap: 9px;
   padding: 13px 14px;
-  border: 1px solid;
+  border: 1px solid var(--border);
   border-radius: var(--radius);
+  background: var(--surface);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -220,7 +236,10 @@ button svg {
 .notice-error {
   color: var(--danger);
   background: var(--danger-surface);
-  border-color: var(--danger-border);
+}
+.notice-success {
+  color: var(--success);
+  background: var(--success-surface);
 }
 .spinner {
   animation: spin 1.2s linear infinite;
@@ -243,7 +262,7 @@ button svg {
   align-items: center;
   justify-content: space-between;
   padding: 28px clamp(24px, 6vw, 80px);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border);
   background: var(--surface);
   gap: 16px;
 }
@@ -254,7 +273,7 @@ button svg {
 }
 .account-content .eyebrow {
   margin: 28px 0 14px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 .account-content h1 {
   font-size: clamp(28px, 4vw, 38px);
@@ -262,14 +281,14 @@ button svg {
   margin-bottom: 16px;
 }
 .account-content > p {
-  color: var(--text-secondary);
+  color: var(--text-muted);
   line-height: 1.7;
 }
 .account-details {
   margin: 28px 0;
   padding: 6px 20px;
   background: var(--surface);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 .account-details > div {
@@ -280,10 +299,10 @@ button svg {
   font-size: 14px;
 }
 .account-details > div + div {
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--border);
 }
 .account-details dt {
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 .account-details dd {
   margin: 0;
@@ -293,7 +312,7 @@ button svg {
 .scope-note {
   display: flex;
   gap: 10px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: 13px;
   line-height: 1.7;
   margin-bottom: 28px;

@@ -13,8 +13,8 @@
   gap: var(--workspace-gutter);
   min-height: 68px;
   padding-inline-end: var(--workspace-gutter);
-  background: var(--surface);
-  border-bottom: 1px solid var(--border-subtle);
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--border);
 }
 .workspace-brand {
   flex: 0 0 var(--workspace-rail);
@@ -22,22 +22,13 @@
   display: flex;
   align-items: center;
   padding-inline: 18px;
-  border-inline-end: 1px solid var(--border-subtle);
-}
-.workspace-brand .brand-mark {
-  width: 32px;
-  height: 38px;
-  flex-shrink: 0;
-  background: none;
-}
-.workspace-header .brand-name {
-  font-size: 20px;
+  border-inline-end: 1px solid var(--border);
 }
 .workspace-header .brand-description {
   display: none;
 }
 .workspace-context {
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: 14px;
 }
 .workspace-nav {
@@ -46,9 +37,9 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  border-inline-end: 1px solid var(--border-subtle);
+  border-inline-end: 1px solid var(--border);
   padding: 22px 12px;
-  background: var(--surface);
+  background: var(--sidebar);
 }
 .workspace-nav a {
   display: inline-flex;
@@ -56,9 +47,9 @@
   gap: 10px;
   min-height: 44px;
   padding: 10px 12px;
-  border-inline-start: 3px solid transparent;
+  border: 1px solid transparent;
   border-radius: var(--radius);
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
@@ -67,12 +58,12 @@
   flex-shrink: 0;
 }
 .workspace-nav a:hover {
-  background: var(--surface-muted);
+  background: var(--surface-hover);
 }
 .workspace-nav a.active {
-  border-inline-start-color: var(--accent);
-  background: var(--accent-subtle);
-  color: var(--accent);
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-text);
 }
 .workspace-tools {
   display: flex;
@@ -113,7 +104,7 @@
 }
 .workspace-footer {
   padding: 16px var(--workspace-gutter);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--border);
   color: var(--text-muted);
   font-size: 12px;
 }
@@ -135,7 +126,7 @@
 }
 .page-heading p {
   margin-top: 10px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: 14px;
   line-height: 1.7;
   max-width: 650px;
@@ -146,7 +137,7 @@
 }
 .panel {
   background: var(--surface);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border);
   border-radius: 12px;
 }
 .page-state {
@@ -166,7 +157,7 @@
   max-width: 440px;
   font-size: 14px;
   line-height: 1.7;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 .page-state .button {
   min-height: 44px;
@@ -177,7 +168,7 @@
   justify-content: center;
   gap: 10px;
   padding: 50px 24px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: 14px;
 }
 .text-preserved {
@@ -195,7 +186,8 @@
     padding-inline: var(--workspace-gutter);
   }
   .workspace-brand {
-    flex-basis: auto;
+    flex: 0 1 auto;
+    min-width: 0;
     padding: 0;
     border: 0;
   }
@@ -208,10 +200,6 @@
   }
   .workspace-header .brand-mark {
     width: 28px;
-  }
-  .workspace-header .brand-name {
-    font-size: 19px;
-    white-space: nowrap;
   }
   .workspace-tools {
     gap: 8px;
@@ -233,17 +221,12 @@
     grid-auto-columns: minmax(0, 1fr);
     padding: 6px var(--workspace-gutter);
     border-inline-end: 0;
-    border-bottom: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--border);
   }
   .workspace-nav a {
     justify-content: center;
     padding-inline: 6px;
-    border-inline-start: 0;
-    border-bottom: 2px solid transparent;
     text-align: center;
-  }
-  .workspace-nav a.active {
-    border-bottom-color: var(--accent);
   }
   .workspace-main {
     padding-top: 28px;
@@ -268,18 +251,11 @@
   .workspace-header {
     gap: 8px;
   }
-  .workspace-header .brand {
-    gap: 6px;
-  }
-  .workspace-header .brand-name {
-    font-size: 16px;
+  .workspace-header .brand-wordmark {
+    width: 104px;
   }
   .workspace-header .brand-mark {
-    width: 30px;
-    height: 36px;
-  }
-  .workspace-header .brand-mark svg {
-    width: 22px;
+    width: 26px;
   }
   .workspace-tools {
     gap: 6px;

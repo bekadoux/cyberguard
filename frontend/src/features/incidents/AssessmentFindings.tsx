@@ -269,13 +269,6 @@ export function AssessmentFindings({ data, version, incident, onChanged }: Props
           <dd className="text-preserved">{triage.model}</dd>
         </div>
       </dl>
-      <AIReview
-        key={data.job.id}
-        assessment={data}
-        version={version}
-        incident={incident}
-        onChanged={onChanged}
-      />
       <p className="text-preserved assessment-disclaimer">
         {result.assessment.disclaimer}
       </p>
@@ -286,6 +279,17 @@ export function AssessmentFindings({ data, version, incident, onChanged }: Props
         </time>{' '}
         · {result.source_kind === 'fake' ? 'Synthetic fixture' : 'Kev / LLM'}
       </p>
+      {result.source_kind === 'kev_llm' && (
+        <div className="incident-human-review">
+          <AIReview
+            key={data.job.id}
+            assessment={data}
+            version={version}
+            incident={incident}
+            onChanged={onChanged}
+          />
+        </div>
+      )}
     </div>
   );
 }

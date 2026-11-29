@@ -7,7 +7,7 @@
 
 .auth-header,
 .auth-footer {
-  background: var(--background);
+  background: var(--bg);
 }
 
 .auth-header {
@@ -16,7 +16,7 @@
 
 .auth-footer {
   border-top: 1px solid var(--border);
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: 14px;
   line-height: 20px;
 }
@@ -45,28 +45,16 @@
 }
 
 .auth-header .brand-mark {
-  width: auto;
-  height: auto;
-  background: none;
-}
-
-.auth-header .brand-mark svg {
   width: clamp(28px, 3.5vw, 46px);
-  height: auto;
 }
 
-.auth-header .brand-name {
-  font-size: clamp(20px, 2.5vw, 32px);
-  line-height: 1.04;
+.auth-header .brand-wordmark {
+  width: clamp(126px, 13vw, 190px);
 }
 
 .auth-header .brand-description {
   font-size: clamp(12px, 1.45vw, 18px);
   letter-spacing: 0;
-}
-
-:root[data-theme='dark'] .auth-header .brand-mark {
-  color: var(--text);
 }
 
 .auth-footer-inner {
@@ -106,7 +94,7 @@
 }
 
 .login-intro {
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: clamp(16px, 1.8vw, 22px);
   line-height: 1.35;
   margin-top: 10px;
@@ -141,14 +129,14 @@
   display: flex;
   align-items: center;
   min-height: 48px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius);
   background: var(--surface);
 }
 
 .input-wrap:focus-within {
-  border-color: var(--focus);
-  outline: 2px solid var(--focus);
+  border-color: var(--focus-ring);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -187,11 +175,11 @@
   border: 0;
   border-radius: 5px;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 
 .password-toggle:hover:not(:disabled) {
-  background: var(--surface-muted);
+  background: var(--surface-hover);
   color: var(--text);
 }
 
@@ -211,7 +199,7 @@
 }
 
 .field-hint {
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 
 .login-panel .sign-in-button {
@@ -219,14 +207,9 @@
   font-size: 17px;
 }
 
-:root[data-theme='dark'] .login-panel:not(.signup-panel) .sign-in-button {
-  width: auto;
-  min-width: min(188px, 100%);
-}
-
 .auth-switch {
   margin-top: 14px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -252,7 +235,7 @@
 
 .auth-aside p {
   margin-top: 10px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: clamp(15px, 1.6vw, 20px);
   line-height: 1.4;
 }
@@ -263,7 +246,7 @@
 }
 
 .session-status > svg {
-  color: var(--accent);
+  color: var(--primary-text);
   margin-bottom: 16px;
 }
 
@@ -273,7 +256,7 @@
 
 .session-status p {
   margin: 12px 0 24px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   line-height: 1.55;
 }
 
@@ -338,6 +321,8 @@
 
   .auth-header-inner {
     min-height: 64px;
+    flex-wrap: nowrap;
+    column-gap: 8px;
   }
 
   .auth-header-inner,
@@ -362,13 +347,9 @@
     max-width: 512px;
   }
 
-  :root[data-theme='dark'] .login-panel:not(.signup-panel) .sign-in-button {
-    width: 100%;
-  }
-
   .auth-aside {
     border-inline-start: 0;
-    border-top: 1px solid var(--border-subtle);
+    border-top: 1px solid var(--border);
     padding: 16px 0 0;
   }
 
@@ -448,16 +429,15 @@
 
 @media (max-width: 360px) {
   .auth-header-inner {
-    flex-wrap: nowrap;
     column-gap: 6px;
   }
 
-  .auth-header .brand-mark svg {
+  .auth-header .brand-mark {
     width: 24px;
   }
 
-  .auth-header .brand-name {
-    font-size: 16px;
+  .auth-header .brand-wordmark {
+    width: 112px;
   }
 
   .auth-header .brand-description {

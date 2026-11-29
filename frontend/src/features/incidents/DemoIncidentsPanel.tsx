@@ -63,7 +63,7 @@ export function DemoIncidentsPanel() {
         </p>
       )}
       {created > 0 && (
-        <p role="status" className="notice">
+        <p role="status" className="notice notice-success">
           {created} demo {created === 1 ? 'incident' : 'incidents'} added and queued for
           AI assessment.
         </p>

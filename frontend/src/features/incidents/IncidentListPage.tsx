@@ -10,6 +10,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/use-auth';
+import { IncidentSeverityBadge } from './IncidentSeverityBadge';
 import { IncidentStatusBadge } from './IncidentStatusBadge';
 import { incidentErrorMessage } from './messages';
 import {
@@ -17,7 +18,6 @@ import {
   categoryLabels,
   readFilters,
   reporterStatusLabels,
-  severityLabels,
   statusLabels,
 } from './model';
 import { useIncidentList } from './use-incident-list';
@@ -27,17 +27,23 @@ export function IncidentListPage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const filters = readFilters(params);
-  const list = useIncidentList(filters);
   const professional = user?.role === 'analyst' || user?.role === 'admin';
+  const requestedFilters = readFilters(params);
+  const filters =
+    !professional && requestedFilters?.aiRecommendation ? null : requestedFilters;
+  const list = useIncidentList(filters);
   const title = professional ? 'Analyst queue' : 'My incidents';
-  const activeFilterCount = Number(!!filters?.status) + Number(!!filters?.category);
+  const activeFilterCount = [
+    filters?.status,
+    filters?.category,
+    filters?.aiRecommendation,
+  ].filter(Boolean).length;
   const filtered = activeFilterCount > 0;
   useEffect(() => {
     document.title = `${title} · CyberGuard`;
   }, [title]);
 
-  function filter(name: 'status' | 'category', value: string) {
+  function filter(name: 'status' | 'category' | 'ai_recommendation', value: string) {
     const next = new URLSearchParams(params);
     if (value) next.set(name, value);
     else next.delete(name);
@@ -118,6 +124,19 @@ export function IncidentListPage() {
                 ))}
               </select>
             </div>
+            {professional && (
+              <div className="incident-filter incident-ai-filter">
+                <label htmlFor="filter-ai-recommendation">AI recommendation</label>
+                <select
+                  id="filter-ai-recommendation"
+                  value={filters?.aiRecommendation ?? ''}
+                  onChange={(event) => filter('ai_recommendation', event.target.value)}
+                >
+                  <option value="">All incidents</option>
+                  <option value="none">No recommendation</option>
+                </select>
+              </div>
+            )}
             {(filtered || !filters) && (
               <button
                 type="button"
@@ -142,9 +161,7 @@ export function IncidentListPage() {
           <div className="page-state">
             <AlertCircle aria-hidden="true" />
             <h2>Unsupported filters</h2>
-            <p>
-              Use the status and category controls, or clear the filters to start again.
-            </p>
+            <p>Use the available filter controls, or clear the filters to start again.</p>
           </div>
         ) : list.phase === 'loading' ? (
           <div className="loading-state" role="status">
@@ -244,11 +261,7 @@ export function IncidentListPage() {
                                 Confirmed severity:
                               </span>{' '}
                               {incident.severity ? (
-                                <span
-                                  className={`severity-value severity-${incident.severity}`}
-                                >
-                                  {severityLabels[incident.severity]}
-                                </span>
+                                <IncidentSeverityBadge severity={incident.severity} />
                               ) : (
                                 <span className="muted">Not assessed</span>
                               )}
@@ -270,7 +283,9 @@ export function IncidentListPage() {
                                 AI assessment:
                               </span>{' '}
                               {incident.ai_assessment_status ? (
-                                <span className="incident-status queue-assessment">
+                                <span
+                                  className={`incident-status assessment-${incident.ai_assessment_status}`}
+                                >
                                   {assessmentStatusLabels[incident.ai_assessment_status]}
                                 </span>
                               ) : (

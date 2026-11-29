@@ -58,6 +58,41 @@ test('keeps confirmation usable on a narrow screen without submitting on reveal'
   expect(await page.locator('html').evaluate((element) => element.scrollWidth)).toBe(320);
 });
 
+test('keeps signup hints inside inputs and shows instructions when validation fails', async ({
+  page,
+}) => {
+  let submissions = 0;
+  await page.route('**/api/auth/signup', (route) => {
+    submissions++;
+    return route.fulfill({ status: 400, json: error('invalid_request') });
+  });
+  await page.goto('/signup');
+  const username = page.getByLabel('Username', { exact: true });
+  const password = page.getByLabel('Password', { exact: true });
+  const submit = page.getByRole('button', { name: 'Create employee account' });
+  await expect(username).toHaveAttribute('placeholder', '3–64 characters');
+  await expect(password).toHaveAttribute('placeholder', '12–128 UTF-8 bytes');
+  await expect(username).toHaveAccessibleDescription('');
+  await expect(password).toHaveAccessibleDescription('');
+  await expect(page.locator('.signup-panel .field-hint')).toHaveCount(0);
+
+  await password.fill('short');
+  await page.getByLabel('Confirm password', { exact: true }).fill('short');
+  await submit.click();
+  await expect(username).toBeFocused();
+  await expect(username).toHaveAccessibleDescription('Enter a username.');
+  await expect(password).toHaveAccessibleDescription(
+    'Use a nonblank password of 12–128 UTF-8 bytes.',
+  );
+  expect(submissions).toBe(0);
+
+  await fill(page);
+  await username.fill('_invalid');
+  await submit.click();
+  await expect(page.getByRole('alert')).toContainText('starts with a letter or digit');
+  expect(submissions).toBe(1);
+});
+
 test('keeps mobile signup accessible in both palettes', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   for (const colorScheme of ['light', 'dark'] as const) {

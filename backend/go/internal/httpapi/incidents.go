@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -102,10 +103,11 @@ type incidentSummaryDTO struct {
 
 type incidentDetailDTO struct {
 	incidentSummaryDTO
-	Description     string      `json:"description"`
-	AffectedSystem  *string     `json:"affected_system"`
-	ResolutionNote  *string     `json:"resolution_note"`
-	AssignedAnalyst *analystDTO `json:"assigned_analyst"`
+	Description      string      `json:"description"`
+	AffectedSystem   *string     `json:"affected_system"`
+	ResolutionNote   *string     `json:"resolution_note"`
+	ReporterUsername *string     `json:"reporter_username"`
+	AssignedAnalyst  *analystDTO `json:"assigned_analyst"`
 }
 
 type analystDTO struct {
@@ -153,6 +155,17 @@ func summaryDTO(row db.ListVisibleIncidentsRow) incidentSummaryDTO {
 	}
 }
 
+func (a *IncidentAPI) incidentUsername(ctx context.Context, id pgtype.UUID) (*string, error) {
+	account, err := a.users.GetUserByID(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, incidents.ErrUnavailable
+	}
+	return &account.Username, nil
+}
+
 func (a *IncidentAPI) detailDTO(r *http.Request, user auth.User, row db.Incident) (any, error) {
 	dto := incidentDetailDTO{
 		incidentSummaryDTO: summaryDTO(db.ListVisibleIncidentsRow{
@@ -161,15 +174,25 @@ func (a *IncidentAPI) detailDTO(r *http.Request, user auth.User, row db.Incident
 		}),
 		Description: row.Description, AffectedSystem: nullableText(row.AffectedSystem), ResolutionNote: nullableText(row.ResolutionNote),
 	}
+	if dto.ReporterID == user.ID {
+		dto.ReporterUsername = &user.Username
+	} else {
+		username, err := a.incidentUsername(r.Context(), row.ReporterID)
+		if err != nil {
+			return nil, err
+		}
+		dto.ReporterUsername = username
+	}
 	if row.AssignedAnalystID.Valid {
-		dto.AssignedAnalyst = &analystDTO{ID: row.AssignedAnalystID.String()}
-		assigned, err := a.users.GetUserByID(r.Context(), row.AssignedAnalystID)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return nil, incidents.ErrUnavailable
+		username := dto.ReporterUsername
+		if row.AssignedAnalystID != row.ReporterID {
+			var err error
+			username, err = a.incidentUsername(r.Context(), row.AssignedAnalystID)
+			if err != nil {
+				return nil, err
+			}
 		}
-		if err == nil {
-			dto.AssignedAnalyst.Username = &assigned.Username
-		}
+		dto.AssignedAnalyst = &analystDTO{ID: row.AssignedAnalystID.String(), Username: username}
 	}
 	if internalIncidentView(user, row.ReporterID) {
 		return internalIncidentDetailDTO{incidentDetailDTO: dto, Severity: nullableText(row.Severity)}, nil
@@ -251,6 +274,12 @@ func (a *IncidentAPI) list(w http.ResponseWriter, r *http.Request) {
 			options.Status = values[0]
 		case "category":
 			options.Category = values[0]
+		case "ai_recommendation":
+			if values[0] != "none" {
+				incidentError(w, incidents.ErrInvalid)
+				return
+			}
+			options.WithoutAIRecommendation = true
 		default:
 			incidentError(w, incidents.ErrInvalid)
 			return

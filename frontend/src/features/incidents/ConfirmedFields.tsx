@@ -44,7 +44,6 @@ export function ConfirmedFields({
         if (dirty && !disabled) save(patch);
       }}
     >
-      <h3>Edit confirmed fields</h3>
       <p className="muted">
         Category and severity are human decisions. The original report cannot be edited.
       </p>

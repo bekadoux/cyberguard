@@ -1,256 +1,418 @@
-import { useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../auth/use-auth';
+import { ApiError } from '../../shared/api/client';
 import type { IncidentDetail, IncidentStatus } from './model';
 import { AssignmentPicker } from './AssignmentPicker';
 import { ConfirmedFields } from './ConfirmedFields';
 import { workflowApi, type IncidentFields } from './workflow-api';
-import { actionError, availableTransitions, terminal } from './workflow-ui';
+import {
+  actionError,
+  availableTransitions,
+  terminal,
+  type WorkflowTransition,
+} from './workflow-ui';
 
-const labels: Record<string, string> = {
-  investigating: 'Start / reopen investigation',
-  false_positive: 'Mark as false positive',
-  awaiting_reporter: 'Request reporter reply',
-  resolved: 'Mark resolved',
-  closed: 'Confirm and close',
-};
+export type WorkflowAction = 'assign' | 'edit' | 'archive' | WorkflowTransition;
+
+function reasonDraftKey(action: WorkflowAction, current: IncidentStatus) {
+  return action === 'archive' ? action : `${current}/${action}`;
+}
+
+function actionLabel(action: WorkflowAction, current: IncidentStatus): string {
+  switch (action) {
+    case 'investigating':
+      if (current === 'resolved') return 'Request another review';
+      return current === 'triage' ? 'Start investigation' : 'Reopen investigation';
+    case 'false_positive':
+      return 'Mark false positive';
+    case 'awaiting_reporter':
+      return 'Request reporter reply';
+    case 'resolved':
+      return 'Mark resolved';
+    case 'closed':
+      return 'Confirm and close';
+    case 'assign':
+      return 'Assign / reassign';
+    case 'edit':
+      return 'Edit confirmed fields';
+    case 'archive':
+      return 'Archive incident';
+  }
+}
 
 export function IncidentWorkflow({
   incident,
+  canEdit,
+  action,
+  onAction,
   onChanged,
+  discussionLink,
+  resolutionLink,
+  backToList,
 }: {
   incident: IncidentDetail;
+  canEdit: boolean;
+  action: WorkflowAction | null;
+  onAction: (action: WorkflowAction | null) => void;
   onChanged: (saved?: IncidentFields) => void;
+  discussionLink: ReactNode;
+  resolutionLink: ReactNode;
+  backToList: () => void;
 }) {
   const { user, pending, runProtected } = useAuth();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{
+    action: WorkflowAction | 'claim';
+    text: string;
+  }>();
   const [success, setSuccess] = useState('');
-  const [status, setStatus] = useState<IncidentStatus | ''>('');
-  const [reason, setReason] = useState('');
-  const [archiveReason, setArchiveReason] = useState('');
-  const confirmationRef = useRef<HTMLParagraphElement>(null);
-  const canEdit =
-    user?.role === 'admin' ||
-    (user?.role === 'analyst' && incident.assigned_analyst_id === user.id);
+  const [reasons, setReasons] = useState<Partial<Record<string, string>>>({});
+  const [openedEdit, setOpenedEdit] = useState(false);
+  const [openedAssign, setOpenedAssign] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const feedback = useRef<HTMLParagraphElement>(null);
+
   const canClaim =
-    (user?.role === 'analyst' || user?.role === 'admin') &&
+    (user?.role === 'admin' || user?.role === 'analyst') &&
     incident.status === 'submitted' &&
     !incident.assigned_analyst_id;
+  const canAssign =
+    user?.role === 'admin' && !['resolved', ...terminal].includes(incident.status);
+  const canArchive = user?.role === 'admin';
   const transitions = availableTransitions(incident, user?.role, user?.id);
-  const showActions = user?.role !== 'employee' || transitions.length > 0;
+  const reviewing = incident.status === 'resolved' && incident.reporter_id === user?.id;
+  const active =
+    action &&
+    (action === 'edit'
+      ? canEdit
+      : action === 'assign'
+        ? canAssign
+        : action === 'archive'
+          ? canArchive
+          : transitions.includes(action));
+  const disabled = busy || pending;
+  const reasonRequired =
+    action === 'archive' ||
+    action === 'false_positive' ||
+    (action === 'investigating' && incident.status !== 'triage');
+  const reason = (action && reasons[reasonDraftKey(action, incident.status)]) || '';
+  if (action === 'edit' && !openedEdit) setOpenedEdit(true);
+  if (action === 'assign' && !openedAssign) setOpenedAssign(true);
+
   useEffect(() => {
-    if (!showActions && success && document.activeElement === document.body)
-      confirmationRef.current?.focus();
-  }, [showActions, success]);
+    const sheet = dialog.current;
+    if (!sheet) return;
+    if (active && !sheet.open) sheet.showModal();
+    if (!active && sheet.open) sheet.close();
+  }, [active]);
+
+  useEffect(() => {
+    if (success && document.activeElement === document.body) feedback.current?.focus();
+  }, [success, incident.status]);
+
+  function prerequisite(status: WorkflowAction) {
+    if (
+      status === 'investigating' &&
+      incident.status === 'triage' &&
+      (!incident.category || !incident.severity)
+    )
+      return 'Save a confirmed category and severity first.';
+    if (status === 'resolved' && !incident.resolution_note?.trim())
+      return 'Save a resolution note before resolving the incident.';
+    return '';
+  }
+  const editIsNext = transitions[0] && !!prerequisite(transitions[0]);
 
   async function submit(
-    action: () => Promise<unknown>,
+    kind: WorkflowAction | 'claim',
+    request: () => Promise<unknown>,
     message: string,
     afterSave: () => void = onChanged,
   ) {
+    if (disabled) return;
     setBusy(true);
-    setError('');
+    setError(undefined);
     setSuccess('');
     try {
-      await runProtected(action);
+      await runProtected(request);
+      if (kind !== 'claim') {
+        dialog.current?.close();
+        onAction(null);
+        if (kind !== 'assign' && kind !== 'edit')
+          setReasons((drafts) => ({
+            ...drafts,
+            [reasonDraftKey(kind, incident.status)]: '',
+          }));
+      }
       setSuccess(message);
       afterSave();
-    } catch (e) {
-      setError(actionError(e));
+    } catch (cause) {
+      setError({
+        action: kind,
+        text:
+          kind === 'awaiting_reporter' &&
+          cause instanceof ApiError &&
+          cause.status === 409
+            ? 'Post a new unanswered public question in Discussion before requesting a reply.'
+            : actionError(cause),
+      });
     } finally {
       setBusy(false);
     }
   }
-  const disabled = busy || pending;
-  const canAssign =
-    user?.role === 'admin' && !['resolved', ...terminal].includes(incident.status);
-  const canConfirmFields = canEdit && !terminal.includes(incident.status);
-  const needsReason =
-    status === 'false_positive' ||
-    (status === 'investigating' &&
-      (incident.status === 'resolved' || terminal.includes(incident.status)));
-  if (!showActions)
-    return success ? (
-      <p ref={confirmationRef} role="status" className="notice" tabIndex={-1}>
-        {success}
-      </p>
-    ) : null;
+
+  // The reporter's reply callout already supplies the next action in this state.
+  if (user?.role === 'employee' && incident.status === 'awaiting_reporter' && !success)
+    return null;
 
   return (
     <section
-      className="panel detail-panel workflow-card"
+      className="panel detail-panel incident-action-center"
       aria-labelledby="workflow-heading"
     >
       <h2 id="workflow-heading" tabIndex={-1}>
-        {user?.role === 'employee' ? 'Resolution options' : 'Investigation actions'}
+        Next steps
       </h2>
-      {!canClaim &&
-        !canAssign &&
-        !canConfirmFields &&
-        transitions.length === 0 &&
-        user?.role !== 'admin' && (
-          <p className="muted">No changes are available for your role or assignment.</p>
-        )}
-      {error && (
-        <p role="alert" className="notice notice-error">
-          {error}
-        </p>
-      )}
       {success && (
-        <p role="status" className="notice">
+        <p ref={feedback} role="status" tabIndex={-1} className="notice notice-success">
           {success}
         </p>
       )}
-      {canClaim && (
-        <div className="workflow-row">
-          <p>Unassigned report — you can claim it for triage.</p>
+      {error?.action === 'claim' && (
+        <p role="alert" className="notice notice-error">
+          {error.text}
+        </p>
+      )}
+      <div className="incident-action-list">
+        {reviewing && (
+          <div>
+            <p className="muted">
+              Review the recorded resolution and decide what happens next.
+            </p>
+            {incident.resolution_note && (
+              <p className="text-preserved incident-resolution-preview">
+                {incident.resolution_note.length > 180
+                  ? `${incident.resolution_note.slice(0, 180)}…`
+                  : incident.resolution_note}
+              </p>
+            )}
+            {resolutionLink}
+          </div>
+        )}
+        {canClaim && (
           <button
             type="button"
             className="button button-primary"
             disabled={disabled}
             onClick={() =>
-              void submit(() => workflowApi.claim(incident.id), 'Incident claimed.')
+              void submit(
+                'claim',
+                () => workflowApi.claim(incident.id),
+                'Incident claimed.',
+              )
             }
           >
-            Claim incident
+            {busy ? 'Claiming…' : 'Claim incident'}
+          </button>
+        )}
+        {!reviewing &&
+          transitions.map((status, index) => {
+            const blocked = prerequisite(status);
+            return (
+              <div key={status}>
+                <button
+                  type="button"
+                  className={`button ${index === 0 && !blocked ? 'button-primary' : 'button-secondary'}`}
+                  disabled={disabled || !!blocked}
+                  aria-describedby={blocked ? `prerequisite-${status}` : undefined}
+                  onClick={() => onAction(status)}
+                >
+                  {actionLabel(status, incident.status)}
+                </button>
+                {blocked && (
+                  <p className="muted" id={`prerequisite-${status}`}>
+                    {blocked}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        {canEdit && (
+          <button
+            type="button"
+            className={`button ${editIsNext ? 'button-primary' : 'button-secondary'}`}
+            disabled={disabled}
+            onClick={() => onAction('edit')}
+          >
+            Edit confirmed fields
+          </button>
+        )}
+        {canAssign && (
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={disabled}
+            onClick={() => onAction('assign')}
+          >
+            Assign / reassign
+          </button>
+        )}
+        {!reviewing &&
+          !canClaim &&
+          !canEdit &&
+          !canAssign &&
+          transitions.length === 0 && (
+            <p className="muted">
+              No workflow changes are available for your role or assignment.
+            </p>
+          )}
+        {canArchive && (
+          <details className="incident-disclosure">
+            <summary>More actions</summary>
+            <button
+              type="button"
+              className="button button-danger"
+              disabled={disabled}
+              onClick={() => onAction('archive')}
+            >
+              Archive incident
+            </button>
+          </details>
+        )}
+      </div>
+      <dialog
+        ref={dialog}
+        className="incident-action-sheet"
+        aria-labelledby="incident-action-title"
+        onCancel={(event) => {
+          if (busy) event.preventDefault();
+        }}
+        onClose={() => {
+          if (!dialog.current?.open) onAction(null);
+        }}
+      >
+        <div className="incident-sheet-heading">
+          <h2 id="incident-action-title">
+            {action && actionLabel(action, incident.status)}
+          </h2>
+          <button
+            type="button"
+            aria-label="Close action"
+            className="button button-secondary"
+            disabled={busy}
+            onClick={() => dialog.current?.close()}
+          >
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
-      )}
-      {canAssign && (
-        <AssignmentPicker
-          disabled={disabled}
-          currentId={incident.assigned_analyst_id}
-          assign={(id) =>
-            void submit(() => workflowApi.assign(incident.id, id), 'Assignment updated.')
-          }
-        />
-      )}
-      {canConfirmFields && (
-        <ConfirmedFields
-          incident={incident}
-          disabled={disabled}
-          save={(patch) => {
-            void submit(
-              () => workflowApi.fields(incident.id, patch),
-              'Incident fields saved.',
-              () => onChanged(patch),
-            );
-          }}
-        />
-      )}
-      {transitions.length > 0 && (
-        <form
-          className="workflow-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (status && transitions.includes(status) && (!needsReason || reason.trim()))
-              void submit(
-                () => workflowApi.transition(incident.id, status, reason.trim()),
-                'Incident status updated.',
-                () => {
-                  setStatus('');
-                  setReason('');
-                  onChanged();
-                },
-              );
-          }}
-        >
-          <h3>Change status</h3>
-          <label>
-            Next action
-            <select
-              required
+        {busy && <p role="status">Saving…</p>}
+        {error && error.action === action && (
+          <p role="alert" className="notice notice-error">
+            {error.text}
+          </p>
+        )}
+        {canEdit && openedEdit && (
+          <div hidden={action !== 'edit'}>
+            <ConfirmedFields
+              incident={incident}
               disabled={disabled}
-              value={status}
-              onChange={(e) => {
-                setStatus(e.target.value as IncidentStatus | '');
-                setReason('');
-              }}
+              save={(patch) =>
+                void submit(
+                  'edit',
+                  () => workflowApi.fields(incident.id, patch),
+                  'Incident fields saved.',
+                  () => onChanged(patch),
+                )
+              }
+            />
+          </div>
+        )}
+        {canAssign && openedAssign && (
+          <div hidden={action !== 'assign'}>
+            <AssignmentPicker
+              disabled={disabled}
+              currentId={incident.assigned_analyst_id}
+              assign={(id) =>
+                void submit(
+                  'assign',
+                  () => workflowApi.assign(incident.id, id),
+                  'Assignment updated.',
+                )
+              }
+            />
+          </div>
+        )}
+        {action && active && action !== 'edit' && action !== 'assign' && (
+          <form
+            className="workflow-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if ((reasonRequired && !reason.trim()) || prerequisite(action)) return;
+              if (action === 'archive') {
+                void submit(
+                  action,
+                  () => workflowApi.archive(incident.id, reason.trim()),
+                  'Incident archived.',
+                  backToList,
+                );
+              } else {
+                void submit(
+                  action,
+                  () => workflowApi.transition(incident.id, action, reason.trim()),
+                  'Incident status updated.',
+                );
+              }
+            }}
+          >
+            {action === 'archive' && (
+              <p>Archiving removes this incident from active incident lists.</p>
+            )}
+            {action === 'awaiting_reporter' && (
+              <p>
+                Before requesting a reply, post a new unanswered public question in{' '}
+                {busy ? 'Discussion' : discussionLink}.
+              </p>
+            )}
+            {action === 'investigating' && reviewing && (
+              <p>
+                Your reason will be posted publicly and the investigation will reopen.
+              </p>
+            )}
+            {prerequisite(action) && <p>{prerequisite(action)}</p>}
+            <label>
+              {action === 'archive'
+                ? 'Archive reason'
+                : `Reason ${reasonRequired ? '(required)' : '(optional)'}`}
+              <textarea
+                required={reasonRequired}
+                maxLength={2000}
+                rows={3}
+                value={reason}
+                disabled={disabled}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setReasons((drafts) => ({
+                    ...drafts,
+                    [reasonDraftKey(action, incident.status)]: value,
+                  }));
+                }}
+              />
+            </label>
+            <button
+              type="submit"
+              className={`button ${action === 'archive' ? 'button-danger' : 'button-primary'}`}
+              disabled={
+                disabled || !!prerequisite(action) || (reasonRequired && !reason.trim())
+              }
             >
-              <option value="">Select action</option>
-              {transitions.map((s) => (
-                <option value={s} key={s}>
-                  {labels[s]}
-                </option>
-              ))}
-            </select>
-          </label>
-          {status === 'awaiting_reporter' && (
-            <p className="muted">
-              Post a public question in Discussion before requesting a reporter reply.
-            </p>
-          )}
-          {status === 'investigating' && incident.status === 'triage' && (
-            <p className="muted">
-              Category and severity must be saved before starting investigation.
-            </p>
-          )}
-          {status === 'resolved' && (
-            <p className="muted">Save a resolution note before resolving the incident.</p>
-          )}
-          <label>
-            Reason {needsReason ? '(required)' : '(optional)'}
-            <textarea
-              maxLength={2000}
-              rows={2}
-              required={needsReason}
-              disabled={disabled}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
-          </label>
-          <button
-            className="button button-primary"
-            type="submit"
-            disabled={
-              disabled ||
-              !status ||
-              !transitions.includes(status) ||
-              (needsReason && !reason.trim())
-            }
-          >
-            Apply transition
-          </button>
-        </form>
-      )}
-      {user?.role === 'admin' && (
-        <form
-          className="workflow-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (
-              archiveReason.trim() &&
-              window.confirm(
-                'Archive this incident? It will disappear from active incident lists.',
-              )
-            )
-              void submit(
-                () => workflowApi.archive(incident.id, archiveReason.trim()),
-                'Incident archived.',
-                () => window.location.assign('/incidents'),
-              );
-          }}
-        >
-          <h3>Archive incident</h3>
-          <label>
-            Archive reason
-            <textarea
-              required
-              maxLength={2000}
-              rows={2}
-              value={archiveReason}
-              onChange={(e) => setArchiveReason(e.target.value)}
-            />
-          </label>
-          <button
-            className="button button-secondary"
-            type="submit"
-            disabled={disabled || !archiveReason.trim()}
-          >
-            Archive
-          </button>
-        </form>
-      )}
+              {action === 'archive'
+                ? 'Confirm archive'
+                : actionLabel(action, incident.status)}
+            </button>
+          </form>
+        )}
+      </dialog>
     </section>
   );
 }

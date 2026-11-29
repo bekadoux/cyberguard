@@ -35,6 +35,8 @@ export const incidentsApi = {
     const params = new URLSearchParams({ limit: '20' });
     if (filters.status) params.set('status', filters.status);
     if (filters.category) params.set('category', filters.category);
+    if (filters.aiRecommendation)
+      params.set('ai_recommendation', filters.aiRecommendation);
     if (cursor) params.set('cursor', cursor);
     return parsePage(await request(`/incidents?${params}`, { signal }));
   },

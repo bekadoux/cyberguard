@@ -98,20 +98,28 @@ WHERE i.archived_at IS NULL
   AND (i.reporter_id = $2 OR $1::boolean)
   AND ($3::text IS NULL OR i.status = $3::text)
   AND ($4::text IS NULL OR i.category = $4::text)
-  AND ($5::timestamptz IS NULL OR
-       (i.created_at, i.id) < ($5::timestamptz, $6::uuid))
+  AND (NOT $5::boolean OR (
+       j.status = 'completed' AND EXISTS (
+           SELECT 1 FROM assessment_results ar
+           WHERE ar.job_id = j.id AND ar.incident_id = i.id
+             AND ar.source_kind = 'kev_llm'
+             AND ar.assessment #> '{triage,suggested_category}' = 'null'::jsonb
+       )))
+  AND ($6::timestamptz IS NULL OR
+       (i.created_at, i.id) < ($6::timestamptz, $7::uuid))
 ORDER BY i.created_at DESC, i.id DESC
-LIMIT $7
+LIMIT $8
 `
 
 type ListVisibleIncidentsParams struct {
-	ReadCompany     bool
-	ActorID         pgtype.UUID
-	StatusFilter    pgtype.Text
-	CategoryFilter  pgtype.Text
-	BeforeCreatedAt pgtype.Timestamptz
-	BeforeID        pgtype.UUID
-	PageLimit       int32
+	ReadCompany             bool
+	ActorID                 pgtype.UUID
+	StatusFilter            pgtype.Text
+	CategoryFilter          pgtype.Text
+	WithoutAiRecommendation bool
+	BeforeCreatedAt         pgtype.Timestamptz
+	BeforeID                pgtype.UUID
+	PageLimit               int32
 }
 
 type ListVisibleIncidentsRow struct {
@@ -135,6 +143,7 @@ func (q *Queries) ListVisibleIncidents(ctx context.Context, arg ListVisibleIncid
 		arg.ActorID,
 		arg.StatusFilter,
 		arg.CategoryFilter,
+		arg.WithoutAiRecommendation,
 		arg.BeforeCreatedAt,
 		arg.BeforeID,
 		arg.PageLimit,

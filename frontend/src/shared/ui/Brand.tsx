@@ -1,13 +1,38 @@
-import { ShieldCheck } from 'lucide-react';
-
 export function Brand() {
   return (
-    <div className="brand" aria-label="CyberGuard — Incident management">
-      <span className="brand-mark">
-        <ShieldCheck aria-hidden="true" size={27} strokeWidth={1.7} />
-      </span>
-      <span>
-        <span className="brand-name">CyberGuard</span>
+    <div className="brand">
+      <svg className="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M53 1H20L0 20v24l19 19h24l6.5-8H23L9 41V23L23 9h22Z" />
+        <path
+          className="brand-accent"
+          d="M60 13.5H29l-12 12v15l11 11h25l11-11V30H53l-7.5 7.5H56l-6.5 6.5H32l-7-7v-8l8-8h19.5Z"
+        />
+        <path
+          fillRule="evenodd"
+          d="M32.4 29v-.8a4.8 4.8 0 0 1 9.6 0v.8h-1.8v-.8a3 3 0 0 0-6 0v.8Zm-.3 1h10.2a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H32.1a1.5 1.5 0 0 1-1.5-1.5v-7a1.5 1.5 0 0 1 1.5-1.5Zm4.5 5.3v2h1.2v-2a1.3 1.3 0 1 0-1.2 0Z"
+        />
+      </svg>
+      <span className="brand-label">
+        <svg
+          className="brand-wordmark"
+          viewBox="0 0 259 42"
+          role="img"
+          aria-label="CyberGuard"
+          fillRule="evenodd"
+        >
+          <path d="M34 0H14L0 14v6l13 13h16l3.5-5.3-5.1-3.2-1.6 2.2H15L7 19v-4l8.2-8.3h13Z" />
+          <path d="M32 9.7h7.3l5.8 14.5 5.2-14.5h7.4l-9 24.1C46.4 40 43.6 42 38 42c-1.4 0-2.7-.2-3.8-.5l1.8-6c.7.2 1.4.3 2.1.3 1.9 0 3.1-.8 4-2.8Z" />
+          <path d="M60 1.6h6.5V13c1.8-2.4 4.3-3.8 7.5-3.8 5.9 0 10 4.8 10 11.8s-4.2 12.2-10.1 12.2c-3.1 0-5.7-1.4-7.4-3.7v3.2H60Zm6.4 19.5c0 3.6 2.3 6.5 5.6 6.5s5.6-2.9 5.6-6.5-2.4-6.4-5.6-6.4-5.6 2.8-5.6 6.4Z" />
+          <path d="M108.5 23.5H92c.9 2.9 3.1 4.5 6.1 4.5 2.3 0 4.2-.8 5.8-2.4l3.4 3.8c-2.4 2.5-5.6 3.8-9.5 3.8-7.2 0-12.3-4.8-12.3-12 0-7 4.9-12 11.8-12 7.3 0 11.6 5.4 11.2 14.3ZM92 19h10.4c-.4-2.8-2.3-4.6-5-4.6S92.6 16.2 92 19Z" />
+          <path d="M111 9.7h6.5v3.6c1.6-2.6 4.1-4.1 7.2-4.1v6.6c-4.5-.2-7.2 1.9-7.2 6v10.9H111Z" />
+          <g className="brand-accent">
+            <path d="M160 0h-22l-10 11v12l8.4 10h18.9l8.2-9.2v-9.5h-11.3l-5.3 6.5h8.6l-3.7 5.7h-12.4l-4.8-5.7v-7.3l6.5-6.8h13Z" />
+            <path d="M166.5 10h6.6v12.5c0 3.2 1.6 5 4.2 5 2.8 0 4.8-2.1 4.8-5.5V10h6.6v23h-6.6v-3.2c-1.6 2.2-4 3.5-7 3.5-5.3 0-8.6-3.4-8.6-9.3Z" />
+            <path d="M193.4 11.7a19 19 0 0 1 9.7-2.5c6.9 0 10.5 3.1 10.5 8.8v15h-6.4v-2.8c-1.7 2-4.2 3.1-7.6 3.1-5 0-8.1-2.8-8.1-7.1 0-4.5 3.3-7 9.4-7.4l6.3-.4V18c0-2.2-1.6-3.6-4.5-3.6-2.2 0-4.6.6-7 1.9Zm13.8 11.1-4.7.3c-3 .2-4.6 1.2-4.6 2.9 0 1.6 1.3 2.6 3.5 2.6 2.9 0 5-1.4 5.8-3.5Z" />
+            <path d="M217 10h6.5v3.5c1.7-2.8 4.5-4.3 8.4-4.3v6.6c-5-.3-8.4 2-8.4 6V33H217Z" />
+            <path d="M252 1.4h7V33h-7v-3.2c-1.8 2.4-4.3 3.5-7.6 3.5-6.4 0-11-5-11-12.2 0-7 4.6-11.9 11-11.9 3.2 0 5.8 1.2 7.6 3.6Zm.1 19.8c0-3.6-2.4-6.5-5.8-6.5-3.5 0-5.9 2.9-5.9 6.5 0 3.7 2.4 6.5 5.9 6.5 3.4 0 5.8-2.8 5.8-6.5Z" />
+          </g>
+        </svg>
         <span className="brand-description">Incident management</span>
       </span>
     </div>

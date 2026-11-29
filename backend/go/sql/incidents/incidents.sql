@@ -21,6 +21,13 @@ WHERE i.archived_at IS NULL
   AND (i.reporter_id = sqlc.arg(actor_id) OR sqlc.arg(read_company)::boolean)
   AND (sqlc.narg(status_filter)::text IS NULL OR i.status = sqlc.narg(status_filter)::text)
   AND (sqlc.narg(category_filter)::text IS NULL OR i.category = sqlc.narg(category_filter)::text)
+  AND (NOT sqlc.arg(without_ai_recommendation)::boolean OR (
+       j.status = 'completed' AND EXISTS (
+           SELECT 1 FROM assessment_results ar
+           WHERE ar.job_id = j.id AND ar.incident_id = i.id
+             AND ar.source_kind = 'kev_llm'
+             AND ar.assessment #> '{triage,suggested_category}' = 'null'::jsonb
+       )))
   AND (sqlc.narg(before_created_at)::timestamptz IS NULL OR
        (i.created_at, i.id) < (sqlc.narg(before_created_at)::timestamptz, sqlc.narg(before_id)::uuid))
 ORDER BY i.created_at DESC, i.id DESC

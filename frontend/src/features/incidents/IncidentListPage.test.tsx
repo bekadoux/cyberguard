@@ -57,6 +57,7 @@ describe('staff AI assessment status column', () => {
 
   it('never renders the AI column for employees', () => {
     show('employee', 'completed');
+    expect(screen.queryByLabelText('AI recommendation')).not.toBeInTheDocument();
     expect(
       screen.queryByRole('columnheader', { name: 'AI assessment' }),
     ).not.toBeInTheDocument();

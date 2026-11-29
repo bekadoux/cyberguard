@@ -17,12 +17,27 @@ export function actionError(error: unknown): string {
 
 export const localTime = (value: string) => new Date(value).toLocaleString();
 
+export function incidentActorLabel(
+  actorId: string | null,
+  viewerId: string | undefined,
+  incident: IncidentDetail,
+): string {
+  if (!actorId) return 'System';
+  if (actorId === viewerId) return 'You';
+  if (incident.assigned_analyst?.id === actorId && incident.assigned_analyst.username)
+    return incident.assigned_analyst.username;
+  return `User ${actorId.slice(0, 8)}`;
+}
+
 export const terminal: IncidentStatus[] = ['closed', 'false_positive'];
+export type WorkflowTransition =
+  'investigating' | 'false_positive' | 'awaiting_reporter' | 'resolved' | 'closed';
+
 export function availableTransitions(
   incident: IncidentDetail,
   role: string | undefined,
   userId: string | undefined,
-): IncidentStatus[] {
+): WorkflowTransition[] {
   const owner = incident.reporter_id === userId;
   const staff =
     role === 'admin' || (role === 'analyst' && incident.assigned_analyst_id === userId);
