@@ -541,6 +541,7 @@ test('updates the incident status and reporter timeline after a public reply', a
   await page.goto(`/incidents/${first.id}`);
   await expect(page.locator('.page-heading').getByText('Action needed')).toBeVisible();
   await page.getByRole('link', { name: 'Go to discussion' }).click();
+  await expect(page).toHaveURL(/#comments-heading$/);
   await expect(page.getByRole('heading', { name: 'Public discussion' })).toBeFocused();
   const events = page
     .getByRole('region', { name: 'Status history' })
@@ -553,6 +554,24 @@ test('updates the incident status and reporter timeline after a public reply', a
   ).toBeVisible();
   await expect(events).toHaveText([/^Investigating/, /^Awaiting reporter/]);
   await expect(page.getByRole('link', { name: 'Go to discussion' })).toHaveCount(0);
+});
+
+test('focuses a linked incident section once the report loads', async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(`**/api/incidents/${first.id}`, async (route) => {
+    await gate;
+    return route.fulfill({
+      json: { incident: { ...detail, status: 'awaiting_reporter' } },
+    });
+  });
+
+  await page.goto(`/incidents/${first.id}#comments-heading`);
+  await expect(page.getByText('Loading incident…')).toBeVisible();
+  release();
+  await expect(page.getByRole('heading', { name: 'Public discussion' })).toBeFocused();
 });
 
 for (const [status, label] of [

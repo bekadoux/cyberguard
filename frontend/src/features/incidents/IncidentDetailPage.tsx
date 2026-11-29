@@ -1,5 +1,5 @@
 import { AlertCircle, ArrowLeft, FileText, LoaderCircle } from 'lucide-react';
-import { useEffect, type MouseEvent } from 'react';
+import { useEffect } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { ApiError } from '../../shared/api/client';
 import { useAuth } from '../auth/use-auth';
@@ -25,14 +25,6 @@ const dateTime = (date: string) =>
     timeZoneName: 'short',
   });
 
-function jumpToSection(event: MouseEvent<HTMLAnchorElement>) {
-  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-  const heading = document.getElementById(event.currentTarget.hash.slice(1));
-  if (!heading) return;
-  event.preventDefault();
-  heading.focus();
-}
-
 export function IncidentDetailPage() {
   const { id = '' } = useParams();
   const { user } = useAuth();
@@ -54,9 +46,18 @@ function ScopedDetail({ id }: { id: string }) {
   const assignmentLabel =
     incident?.assigned_analyst?.username ??
     (incident?.assigned_analyst_id ? 'Analyst account unavailable' : 'Unassigned');
+  const ready = !detail.loading && incident !== null;
   useEffect(() => {
     document.title = 'Incident detail · CyberGuard';
   }, []);
+  useEffect(() => {
+    if (
+      ready &&
+      (location.hash === '#comments-heading' || location.hash === '#workflow-heading')
+    )
+      document.getElementById(location.hash.slice(1))?.focus();
+  }, [ready, location.hash, location.key]);
+
   const originalReport = incident && (
     <section
       className="panel detail-panel incident-original-report"
@@ -173,22 +174,22 @@ function ScopedDetail({ id }: { id: string }) {
               )}
               <div className="incident-next-links">
                 {awaitingReply && (
-                  <a
+                  <Link
                     className="button button-primary"
-                    href="#comments-heading"
-                    onClick={jumpToSection}
+                    to={{ search: location.search, hash: '#comments-heading' }}
+                    state={location.state}
                   >
                     Go to discussion
-                  </a>
+                  </Link>
                 )}
                 {(professional || reviewResolution) && (
-                  <a
+                  <Link
                     className="button button-secondary"
-                    href="#workflow-heading"
-                    onClick={jumpToSection}
+                    to={{ search: location.search, hash: '#workflow-heading' }}
+                    state={location.state}
                   >
                     {reviewResolution ? 'Review options' : 'Manage incident'}
-                  </a>
+                  </Link>
                 )}
               </div>
             </section>
