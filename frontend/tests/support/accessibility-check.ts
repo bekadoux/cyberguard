@@ -43,11 +43,13 @@ try {
     await page.setViewportSize({ width, height });
     const screen = process.argv[5];
     await page.goto(
-      screen === 'detail' || screen === 'assessment'
-        ? `/incidents/${first.id}`
-        : screen === 'new'
-          ? '/incidents/new'
-          : '/incidents',
+      screen === 'assessment'
+        ? `/incidents/${first.id}?tab=assessment`
+        : screen === 'detail'
+          ? `/incidents/${first.id}`
+          : screen === 'new'
+            ? '/incidents/new'
+            : '/incidents',
     );
     if (screen === 'detail' || screen === 'assessment')
       await page.getByRole('heading', { name: first.title }).waitFor();

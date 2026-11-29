@@ -51,7 +51,6 @@ export function AssignmentPicker({
     page?.users.some((user) => user.id === selected);
   return (
     <div className="workflow-form">
-      <h3>Assign / reassign</h3>
       <form
         className="workflow-actions"
         onSubmit={(e) => {
@@ -59,7 +58,7 @@ export function AssignmentPicker({
           search(null);
         }}
       >
-        <label>
+        <label className="incident-compact-field">
           Username prefix
           <input
             type="search"
@@ -77,7 +76,7 @@ export function AssignmentPicker({
         <p role="status">Loading analysts…</p>
       ) : (
         <>
-          <label>
+          <label className="incident-compact-field">
             Active analyst
             <select
               disabled={disabled || !sameSearch}
@@ -93,25 +92,27 @@ export function AssignmentPicker({
             </select>
           </label>
           {page.users.length === 0 && <p>No matching active analysts.</p>}
-          {page.next_cursor && sameSearch && (
+          <div className="workflow-actions incident-assignment-actions">
+            {page.next_cursor && sameSearch && (
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => search(page.next_cursor)}
+              >
+                Next analysts
+              </button>
+            )}
             <button
               type="button"
               className="button button-secondary"
-              onClick={() => search(page.next_cursor)}
+              disabled={!canAssign}
+              onClick={() => {
+                if (canAssign) assign(selected);
+              }}
             >
-              Next analysts
+              Save assignment
             </button>
-          )}
-          <button
-            type="button"
-            className="button button-secondary"
-            disabled={!canAssign}
-            onClick={() => {
-              if (canAssign) assign(selected);
-            }}
-          >
-            Save assignment
-          </button>
+          </div>
         </>
       )}
     </div>

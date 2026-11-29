@@ -31,16 +31,17 @@ A new browser route also needs the [gateway's SPA allowlist](deployment.md#gatew
 
 ## Incident and assessment views
 
-The list uses cursor pagination with status and category filters. The detail page
-separates the original report, confirmed fields, discussion, and staff-only action
-history. Workflow forms keep local drafts during refresh and send only edited
-fields. A submission with an uncertain network outcome is not retried automatically.
-Reporters see their own paginated status history, separate from the staff audit
-history. The staff queue shows the initial assessment job status; it does not
-fetch individual assessments or poll for updates.
+The list uses cursor pagination with status and category filters. Incident detail
+opens on Overview, with linkable sections for discussion and history plus staff-only
+workflow and assessment. Workflow and discussion drafts survive section changes.
+Workflow forms send only edited fields. A submission with an uncertain network
+outcome is not retried automatically. Reporters see their own paginated status
+history, separate from the staff audit history. The staff queue shows the initial
+assessment job status; it does not fetch individual assessments or poll for updates.
 
-Analysts and admins, including staff reporters, can see the stored AI job status
-and assessment. Employees do not mount or fetch the panel. Refresh is manual.
+Analysts and admins, including staff reporters, can open the AI assessment section
+to see the stored job status and assessment. Employees cannot open this section.
+Refresh is manual.
 Fixture output is labelled and cannot be reviewed as a real assessment. For real
 output, the panel shows a saved human decision independently of whether the viewer
 can submit one. Suggestions and the brief are rendered as text, separate from

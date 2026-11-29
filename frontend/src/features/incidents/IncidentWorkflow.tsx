@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../auth/use-auth';
 import type { IncidentDetail, IncidentStatus } from './model';
 import { AssignmentPicker } from './AssignmentPicker';
@@ -17,9 +17,11 @@ const labels: Record<string, string> = {
 export function IncidentWorkflow({
   incident,
   onChanged,
+  discussionLink,
 }: {
   incident: IncidentDetail;
   onChanged: (saved?: IncidentFields) => void;
+  discussionLink?: ReactNode;
 }) {
   const { user, pending, runProtected } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -83,7 +85,7 @@ export function IncidentWorkflow({
 
   return (
     <section
-      className="panel detail-panel workflow-card"
+      className="panel detail-panel workflow-card incident-workflow"
       aria-labelledby="workflow-heading"
     >
       <h2 id="workflow-heading" tabIndex={-1}>
@@ -122,13 +124,19 @@ export function IncidentWorkflow({
         </div>
       )}
       {canAssign && (
-        <AssignmentPicker
-          disabled={disabled}
-          currentId={incident.assigned_analyst_id}
-          assign={(id) =>
-            void submit(() => workflowApi.assign(incident.id, id), 'Assignment updated.')
-          }
-        />
+        <details className="incident-disclosure">
+          <summary>Assign / reassign</summary>
+          <AssignmentPicker
+            disabled={disabled}
+            currentId={incident.assigned_analyst_id}
+            assign={(id) =>
+              void submit(
+                () => workflowApi.assign(incident.id, id),
+                'Assignment updated.',
+              )
+            }
+          />
+        </details>
       )}
       {canConfirmFields && (
         <ConfirmedFields
@@ -145,7 +153,7 @@ export function IncidentWorkflow({
       )}
       {transitions.length > 0 && (
         <form
-          className="workflow-form"
+          className="workflow-form incident-transition-form"
           onSubmit={(e) => {
             e.preventDefault();
             if (status && transitions.includes(status) && (!needsReason || reason.trim()))
@@ -161,7 +169,7 @@ export function IncidentWorkflow({
           }}
         >
           <h3>Change status</h3>
-          <label>
+          <label className="incident-compact-field">
             Next action
             <select
               required
@@ -182,7 +190,8 @@ export function IncidentWorkflow({
           </label>
           {status === 'awaiting_reporter' && (
             <p className="muted">
-              Post a public question in Discussion before requesting a reporter reply.
+              Post a public question in {discussionLink ?? 'Discussion'} before requesting
+              a reporter reply.
             </p>
           )}
           {status === 'investigating' && incident.status === 'triage' && (
@@ -219,42 +228,44 @@ export function IncidentWorkflow({
         </form>
       )}
       {user?.role === 'admin' && (
-        <form
-          className="workflow-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (
-              archiveReason.trim() &&
-              window.confirm(
-                'Archive this incident? It will disappear from active incident lists.',
+        <details className="incident-disclosure incident-archive">
+          <summary>Archive incident</summary>
+          <form
+            className="workflow-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (
+                archiveReason.trim() &&
+                window.confirm(
+                  'Archive this incident? It will disappear from active incident lists.',
+                )
               )
-            )
-              void submit(
-                () => workflowApi.archive(incident.id, archiveReason.trim()),
-                'Incident archived.',
-                () => window.location.assign('/incidents'),
-              );
-          }}
-        >
-          <h3>Archive incident</h3>
-          <label>
-            Archive reason
-            <textarea
-              required
-              maxLength={2000}
-              rows={2}
-              value={archiveReason}
-              onChange={(e) => setArchiveReason(e.target.value)}
-            />
-          </label>
-          <button
-            className="button button-danger"
-            type="submit"
-            disabled={disabled || !archiveReason.trim()}
+                void submit(
+                  () => workflowApi.archive(incident.id, archiveReason.trim()),
+                  'Incident archived.',
+                  () => window.location.assign('/incidents'),
+                );
+            }}
           >
-            Archive
-          </button>
-        </form>
+            <label>
+              Archive reason
+              <textarea
+                required
+                maxLength={2000}
+                rows={2}
+                value={archiveReason}
+                onChange={(e) => setArchiveReason(e.target.value)}
+              />
+            </label>
+            <button
+              className="button button-danger"
+              type="submit"
+              disabled={disabled || !archiveReason.trim()}
+            >
+              Archive
+            </button>
+          </form>
+        </details>
       )}
     </section>
   );

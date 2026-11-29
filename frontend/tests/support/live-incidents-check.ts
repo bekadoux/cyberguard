@@ -197,12 +197,13 @@ try {
   check('checking staff visibility');
   await login('analyst');
   await page.getByRole('link', { name: title, exact: true }).click();
-  await page.getByText('Severity', { exact: true }).waitFor();
+  await page.getByText('Severity: Not assessed', { exact: true }).waitFor();
   requireTrue(
     (await page.locator('.incident-description').textContent()) === description,
   );
   if (assessments) {
     check('checking AI assessment');
+    await page.getByRole('link', { name: 'AI assessment', exact: true }).click();
     const panel = page.getByTestId('assessment-panel');
     for (let attempt = 0; attempt < 15; attempt++) {
       if (await panel.getByText('Test fixture — not AI output.', { exact: true }).count())
@@ -221,9 +222,10 @@ try {
       .fill('Synthetic staff reporter authorization check.');
     await page.getByRole('button', { name: 'Submit incident', exact: true }).click();
     await page.getByRole('heading', { name: ownTitle, exact: true }).waitFor();
+    await page.getByText('Severity: Not assessed', { exact: true }).waitFor();
+    await page.getByRole('link', { name: 'AI assessment', exact: true }).click();
     const ownPanel = page.getByTestId('assessment-panel');
     await ownPanel.getByRole('heading', { name: 'AI assessment' }).waitFor();
-    await page.getByText('Severity', { exact: true }).waitFor();
     const ownId = new URL(page.url()).pathname.split('/').at(-1);
     requireTrue(
       (

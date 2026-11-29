@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/use-auth';
 import { actionError, localTime } from './workflow-ui';
-import { workflowApi, type IncidentComment, type AuditEvent } from './workflow-api';
+import { workflowApi, type IncidentComment } from './workflow-api';
 import type { IncidentDetail } from './model';
 
 export function IncidentDiscussion({
@@ -17,7 +17,6 @@ export function IncidentDiscussion({
 }) {
   const { user, runProtected, pending } = useAuth();
   const [comments, setComments] = useState<IncidentComment[]>([]);
-  const [history, setHistory] = useState<AuditEvent[]>([]);
   const [text, setText] = useState('');
   const [visibility, setVisibility] = useState<'public' | 'internal'>('public');
   const [error, setError] = useState('');
@@ -25,27 +24,18 @@ export function IncidentDiscussion({
   const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    void runProtected(() =>
-      Promise.all([
-        workflowApi.comments(incident.id, controller.signal),
-        professional
-          ? workflowApi.history(incident.id, controller.signal)
-          : Promise.resolve([]),
-      ]),
-    ).then(
-      ([items, events]) => {
+    void runProtected(() => workflowApi.comments(incident.id, controller.signal)).then(
+      (items) => {
         if (!controller.signal.aborted) {
           setComments(
             professional ? items : items.filter((item) => item.visibility === 'public'),
           );
-          setHistory(events);
           setError('');
         }
       },
       (error: unknown) => {
         if (!controller.signal.aborted) {
           setComments([]);
-          setHistory([]);
           setError(actionError(error));
         }
       },
@@ -97,30 +87,10 @@ export function IncidentDiscussion({
           {error}
         </p>
       )}
-      {comments.length === 0 ? (
-        <p className="muted">No comments yet.</p>
-      ) : (
-        <ul className="activity-list">
-          {comments.map((c) => (
-            <li key={c.id}>
-              <div className="workflow-row">
-                <strong>
-                  {c.author_id === user?.id ? 'You' : `User ${c.author_id.slice(0, 8)}`}
-                </strong>
-                <span className="muted">
-                  {c.visibility === 'internal' ? 'Internal · staff only' : 'Public'} ·{' '}
-                  {localTime(c.created_at)}
-                </span>
-              </div>
-              <p className="text-preserved">{c.text}</p>
-            </li>
-          ))}
-        </ul>
-      )}
-      <form className="workflow-form" onSubmit={(e) => void send(e)}>
+      <form className="workflow-form incident-composer" onSubmit={(e) => void send(e)}>
         <h3>Add comment</h3>
         {professional && (
-          <label>
+          <label className="incident-compact-field">
             Visibility
             <select
               value={visibility}
@@ -166,29 +136,29 @@ export function IncidentDiscussion({
           Post comment
         </button>
       </form>
-      {professional && (
-        <div className="workflow-form">
-          <h3>Incident history</h3>
-          {history.length === 0 ? (
-            <p className="muted">No history recorded.</p>
-          ) : (
-            <ol className="activity-list">
-              {history.map((entry) => (
-                <li key={entry.id}>
-                  <strong>{entry.action.replaceAll('_', ' ')}</strong>{' '}
-                  <span className="muted">· {localTime(entry.created_at)}</span>
-                  {entry.reason && (
-                    <p className="text-preserved">Reason: {entry.reason}</p>
-                  )}
-                  <p className="muted">
-                    Actor: {entry.actor_id?.slice(0, 8) ?? 'System'}
-                  </p>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      )}
+      <div className="incident-thread">
+        <h3>Conversation</h3>
+        {comments.length === 0 ? (
+          <p className="muted">No comments yet.</p>
+        ) : (
+          <ul className="activity-list">
+            {comments.map((c) => (
+              <li key={c.id}>
+                <div className="workflow-row">
+                  <strong>
+                    {c.author_id === user?.id ? 'You' : `User ${c.author_id.slice(0, 8)}`}
+                  </strong>
+                  <span className="muted">
+                    {c.visibility === 'internal' ? 'Internal · staff only' : 'Public'} ·{' '}
+                    {localTime(c.created_at)}
+                  </span>
+                </div>
+                <p className="text-preserved">{c.text}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }

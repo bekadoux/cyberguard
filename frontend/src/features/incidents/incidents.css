@@ -277,6 +277,30 @@
 .back-link:hover {
   text-decoration: underline;
 }
+.incident-detail .back-link {
+  margin-bottom: 14px;
+}
+.incident-load-warning {
+  margin-bottom: 16px;
+}
+.incident-heading {
+  margin-bottom: 16px;
+}
+.incident-detail .incident-header {
+  align-items: start;
+  gap: 16px 24px;
+  margin: 0;
+  padding: clamp(16px, 2vw, 24px);
+}
+.incident-header > div {
+  min-width: 0;
+}
+.incident-detail .incident-header h1 {
+  font-size: clamp(22px, 2.5vw, 30px);
+}
+.incident-detail .incident-header .eyebrow {
+  margin-bottom: 6px;
+}
 .incident-heading-badges {
   display: flex;
   align-items: center;
@@ -285,70 +309,161 @@
   margin-top: 12px;
   font-size: 12px;
 }
-.incident-detail-grid {
+.incident-heading-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.incident-heading-meta strong {
+  color: var(--text);
+}
+.incident-next-action {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 310px);
-  gap: 24px;
+  justify-items: start;
+  gap: 8px;
+  max-inline-size: 30ch;
+}
+.incident-next-action p {
+  margin: 0;
+  font-size: 13px;
+}
+.incident-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
+}
+.incident-tabs a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px clamp(8px, 1.6vw, 16px);
+  border-bottom: 2px solid transparent;
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.incident-tabs a:hover {
+  background: var(--surface-hover);
+}
+.incident-tabs a[aria-current='page'] {
+  border-bottom-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+.incident-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 260px);
+  gap: 16px;
   align-items: start;
 }
 .incident-report-content {
   display: grid;
-  gap: 24px;
+  gap: 16px;
   min-width: 0;
 }
-.incident-reporter-grid {
-  grid-template-areas:
-    'updates context'
-    'discussion context';
-  grid-template-rows: auto 1fr;
+.incident-detail .detail-panel {
+  padding: clamp(16px, 2vw, 24px);
 }
-.incident-reporter-grid .incident-reporter-updates {
-  grid-area: updates;
+.incident-detail .detail-panel h2 {
+  margin-bottom: 12px;
 }
-.incident-reporter-grid .incident-report-context {
-  grid-area: context;
+.incident-detail .detail-panel p {
+  line-height: 1.65;
 }
-.incident-public-discussion {
-  grid-area: discussion;
-  min-width: 0;
+.incident-detail .assessment-heading h2 {
+  margin: 0;
 }
-.incident-next-action {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 20px;
-  padding: 14px 18px;
-  border-inline-start: 3px solid var(--primary);
-}
-.incident-next-action > div {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.incident-next-action p {
-  margin-top: 4px;
-  color: var(--text-muted);
-  font-size: 14px;
-}
-.incident-next-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.incident-next-links .button {
-  min-height: 44px;
-}
-.incident-staff-content {
-  display: grid;
-  gap: 24px;
-  margin-top: 24px;
-}
-.incident-report-content > .workflow-card,
-.incident-public-discussion > .workflow-card,
-.incident-staff-content > .workflow-card,
-.incident-staff-content > .assessment-panel {
+.incident-detail .assessment-panel,
+.incident-detail .workflow-card {
   margin-top: 0;
+}
+.incident-tab-panel {
+  container-type: inline-size;
+}
+@container (min-width: 46rem) {
+  .incident-workflow:has(> .incident-confirmed-fields + .incident-transition-form) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    column-gap: 24px;
+  }
+  .incident-workflow > :not(.incident-confirmed-fields, .incident-transition-form) {
+    grid-column: 1 / -1;
+  }
+}
+.incident-detail .workflow-card,
+.incident-detail .assessment-panel,
+.incident-tab-panel > .incident-report-content {
+  max-inline-size: 58rem;
+}
+.incident-detail .workflow-form,
+.incident-detail .incident-thread,
+.incident-overview .text-preserved {
+  max-inline-size: 42.5rem;
+}
+.incident-detail .workflow-form {
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.incident-detail .workflow-form h3 {
+  margin: 0;
+}
+.incident-detail .workflow-form > .button {
+  justify-self: start;
+}
+.incident-detail .button {
+  min-height: 44px;
+  padding: 8px 14px;
+}
+.incident-compact-field {
+  inline-size: min(100%, 20rem);
+}
+.incident-detail .incident-assignment-actions,
+.incident-detail .incident-composer {
+  margin: 0;
+}
+.incident-thread,
+.incident-disclosure {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.incident-disclosure summary {
+  display: list-item;
+  align-content: center;
+  min-height: 44px;
+  width: fit-content;
+  font-weight: 600;
+  cursor: pointer;
+}
+.incident-archive summary {
+  color: var(--danger);
+}
+.incident-disclosure .workflow-form {
+  margin-top: 4px;
+  padding-top: 8px;
+  border: 0;
+}
+.incident-identifiers {
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.incident-identifiers summary {
+  align-content: center;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
 }
 .incident-timeline {
   margin: 0 0 14px;
@@ -411,7 +526,7 @@
   margin: 0;
 }
 .incident-metadata dl > div + div {
-  margin-top: 20px;
+  margin-top: 12px;
 }
 .incident-metadata dt {
   font-size: 11px;
@@ -432,11 +547,6 @@
 }
 .incident-metadata dd > .metadata-id {
   margin-top: 3px;
-}
-.incident-metadata .metadata-hint {
-  color: var(--text-muted);
-  font-size: 11px;
-  margin-top: 24px;
 }
 .readonly-note {
   font-size: 12px;
@@ -540,28 +650,11 @@
   margin-top: 16px;
 }
 @media (max-width: 850px) {
-  .incident-detail-grid {
+  .incident-overview {
     grid-template-columns: minmax(0, 1fr);
   }
   .detail-panel {
     padding: 22px;
-  }
-  .incident-reporter-grid {
-    grid-template-areas:
-      'updates'
-      'original'
-      'discussion'
-      'metadata';
-    grid-template-rows: none;
-  }
-  .incident-reporter-grid .incident-report-context {
-    display: contents;
-  }
-  .incident-reporter-grid .incident-original-report {
-    grid-area: original;
-  }
-  .incident-reporter-grid .incident-metadata {
-    grid-area: metadata;
   }
 }
 .incident-status,

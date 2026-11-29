@@ -38,7 +38,7 @@ export function ConfirmedFields({
   const dirty = Object.keys(patch).length > 0;
   return (
     <form
-      className="workflow-form"
+      className="workflow-form incident-confirmed-fields"
       onSubmit={(event) => {
         event.preventDefault();
         if (dirty && !disabled) save(patch);

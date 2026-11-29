@@ -1,30 +1,43 @@
-import { AlertCircle, ArrowLeft, FileText, LoaderCircle } from 'lucide-react';
-import { useEffect } from 'react';
+import { AlertCircle, ArrowLeft, LoaderCircle } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { ApiError } from '../../shared/api/client';
 import { useAuth } from '../auth/use-auth';
+import { AssessmentPanel } from './AssessmentPanel';
+import { IncidentAuditHistory } from './IncidentAuditHistory';
+import { IncidentDiscussion } from './IncidentDiscussion';
+import { IncidentOverview } from './IncidentOverview';
 import { IncidentSeverityBadge } from './IncidentSeverityBadge';
 import { IncidentStatusBadge } from './IncidentStatusBadge';
-import { incidentErrorMessage } from './messages';
-import { categoryLabels, incidentListBackLink, isRecord } from './model';
-import { useIncidentDetail } from './use-incident-detail';
-import { AssessmentPanel } from './AssessmentPanel';
-import { IncidentWorkflow } from './IncidentWorkflow';
-import { IncidentDiscussion } from './IncidentDiscussion';
 import { IncidentTimeline } from './IncidentTimeline';
+import { IncidentWorkflow } from './IncidentWorkflow';
+import { incidentErrorMessage } from './messages';
+import { incidentListBackLink, isRecord } from './model';
 import { isReporter } from './timeline';
+import { useIncidentDetail } from './use-incident-detail';
+import { localTime } from './workflow-ui';
 import './incidents.css';
 import './workflow.css';
 
-const dateTime = (date: string) =>
-  new Date(date).toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  });
+const sections = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'workflow', label: 'Workflow', staffOnly: true },
+  { id: 'discussion', label: 'Discussion' },
+  { id: 'assessment', label: 'AI assessment', staffOnly: true },
+  { id: 'history', label: 'History' },
+] as const;
+type IncidentSection = (typeof sections)[number]['id'];
+
+// Mount on first visit, then keep drafts and loaded data for this incident and identity.
+function IncidentPanel({ active, children }: { active: boolean; children: ReactNode }) {
+  const [visited, setVisited] = useState(active);
+  if (active && !visited) setVisited(true);
+  return (
+    <div className="incident-tab-panel" hidden={!active}>
+      {(active || visited) && children}
+    </div>
+  );
+}
 
 export function IncidentDetailPage() {
   const { id = '' } = useParams();
@@ -43,11 +56,28 @@ function ScopedDetail({ id }: { id: string }) {
   const reporter = incident !== null && isReporter(incident.reporter_id, user?.id);
   const awaitingReply = reporter && incident?.status === 'awaiting_reporter';
   const reviewResolution = reporter && incident?.status === 'resolved';
-  const showAssignmentInSummary = professional && !awaitingReply && !reviewResolution;
-  const assignmentLabel =
-    incident?.assigned_analyst?.username ??
-    (incident?.assigned_analyst_id ? 'Analyst account unavailable' : 'Unassigned');
+  const available = sections.filter((section) => {
+    if ('staffOnly' in section) return professional;
+    return section.id !== 'history' || professional || reporter;
+  });
+  const search = new URLSearchParams(location.search);
+  const legacySection =
+    location.hash === '#comments-heading'
+      ? 'discussion'
+      : location.hash === '#workflow-heading' && professional
+        ? 'workflow'
+        : 'overview';
+  const requested = search.get('tab') ?? legacySection;
+  const active = available.find(({ id }) => id === requested)?.id ?? 'overview';
   const ready = !detail.loading && incident !== null;
+
+  function sectionLink(section: IncidentSection, hash = '') {
+    const params = new URLSearchParams(location.search);
+    if (section === 'overview') params.delete('tab');
+    else params.set('tab', section);
+    return { search: params.toString(), hash };
+  }
+
   useEffect(() => {
     document.title = 'Incident detail · CyberGuard';
   }, []);
@@ -55,41 +85,12 @@ function ScopedDetail({ id }: { id: string }) {
     if (
       ready &&
       (location.hash === '#comments-heading' || location.hash === '#workflow-heading')
-    )
-      document.getElementById(location.hash.slice(1))?.focus();
+    ) {
+      const heading = document.getElementById(location.hash.slice(1));
+      if (heading && !heading.closest('[hidden]')) heading.focus();
+    }
   }, [ready, location.hash, location.key]);
 
-  const originalReport = incident && (
-    <section
-      className="panel detail-panel incident-original-report"
-      aria-labelledby="original-report-heading"
-    >
-      <h2 id="original-report-heading">
-        <FileText size={18} aria-hidden="true" />
-        Original report
-      </h2>
-      <p className="text-preserved incident-description">{incident.description}</p>
-      <h3>Affected system</h3>
-      <p className="text-preserved">{incident.affected_system ?? 'Not provided'}</p>
-    </section>
-  );
-  const resolution = incident && incident.resolution_note !== null && (
-    <section className="panel detail-panel" aria-labelledby="resolution-heading">
-      <h2 id="resolution-heading">Resolution</h2>
-      <p className="text-preserved">{incident.resolution_note}</p>
-    </section>
-  );
-  const history = reporter && (
-    <IncidentTimeline incidentId={id} revision={detail.revision} />
-  );
-  const discussion = incident && (
-    <IncidentDiscussion
-      incident={incident}
-      professional={professional}
-      revision={detail.revision}
-      onChanged={detail.retry}
-    />
-  );
   return (
     <section className="incident-detail" aria-label="Incident detail">
       <Link className="back-link" to={incidentListBackLink(location.state)}>
@@ -119,7 +120,7 @@ function ScopedDetail({ id }: { id: string }) {
       ) : (
         <>
           {detail.error && (
-            <div className="notice notice-error" role="alert">
+            <div className="notice notice-error incident-load-warning" role="alert">
               {incidentErrorMessage(detail.error)} Showing the last loaded incident.{' '}
               <button className="button button-secondary" onClick={detail.retry}>
                 Try again
@@ -131,179 +132,130 @@ function ScopedDetail({ id }: { id: string }) {
               Incident submitted. Your report has been saved.
             </p>
           )}
-          <div className="page-heading">
-            <div>
-              <span className="eyebrow">INCIDENT RECORD · {incident.id.slice(0, 8)}</span>
-              <h1 className="text-preserved">{incident.title}</h1>
-              <p>
-                Reported{' '}
-                <time dateTime={incident.created_at}>
-                  {dateTime(incident.created_at)}
-                </time>
-              </p>
-              <div className="incident-heading-badges">
-                <IncidentStatusBadge
-                  status={incident.status}
-                  reporter={!professional && reporter}
-                />
-                {professional &&
-                  Object.hasOwn(incident, 'severity') &&
-                  (incident.severity ? (
-                    <IncidentSeverityBadge severity={incident.severity} />
-                  ) : (
-                    <span className="muted">Severity: Not assessed</span>
-                  ))}
+          <div className="panel incident-heading">
+            <header className="page-heading incident-header">
+              <div>
+                <span className="eyebrow">INCIDENT · {incident.id.slice(0, 8)}</span>
+                <h1 className="text-preserved">{incident.title}</h1>
+                <div className="incident-heading-badges">
+                  <IncidentStatusBadge
+                    status={incident.status}
+                    reporter={!professional && reporter}
+                  />
+                  {professional &&
+                    Object.hasOwn(incident, 'severity') &&
+                    (incident.severity ? (
+                      <IncidentSeverityBadge severity={incident.severity} />
+                    ) : (
+                      <span className="muted">Severity: Not assessed</span>
+                    ))}
+                </div>
+                <div className="incident-heading-meta">
+                  <span>
+                    Reported{' '}
+                    <time dateTime={incident.created_at}>
+                      {localTime(incident.created_at)}
+                    </time>
+                  </span>
+                  <span>
+                    Assigned to{' '}
+                    <strong>
+                      {incident.assigned_analyst?.username ??
+                        (incident.assigned_analyst_id
+                          ? 'Analyst account unavailable'
+                          : 'Unassigned')}
+                    </strong>
+                  </span>
+                </div>
               </div>
-            </div>
-          </div>
-          {(professional || awaitingReply || reviewResolution) && (
-            <section
-              className="panel incident-next-action"
-              aria-label="Assignment and next steps"
-            >
-              {awaitingReply && (
-                <div>
-                  <strong>The security team is waiting for your reply.</strong>
-                  <p>A public reply resumes the investigation.</p>
-                </div>
-              )}
-              {reviewResolution && (
-                <div>
-                  <strong>Review the resolution</strong>
-                  <p>Confirm it or request another review.</p>
-                </div>
-              )}
-              {showAssignmentInSummary && (
-                <div>
-                  <strong>Assigned analyst</strong>
-                  <p>{assignmentLabel}</p>
-                  {incident.assigned_analyst && (
-                    <span className="metadata-id">{incident.assigned_analyst.id}</span>
-                  )}
-                </div>
-              )}
-              <div className="incident-next-links">
-                {awaitingReply && (
+              {(awaitingReply || reviewResolution) && (
+                <div className="incident-next-action">
+                  <p>
+                    {awaitingReply
+                      ? 'The security team is waiting for your reply.'
+                      : 'You can confirm the resolution or request another review.'}
+                  </p>
                   <Link
                     className="button button-primary"
-                    to={{ search: location.search, hash: '#comments-heading' }}
+                    to={
+                      awaitingReply
+                        ? sectionLink('discussion', '#comments-heading')
+                        : sectionLink(
+                            professional ? 'workflow' : 'overview',
+                            '#workflow-heading',
+                          )
+                    }
                     state={location.state}
                   >
-                    Go to discussion
+                    {awaitingReply ? 'Go to discussion' : 'Review options'}
                   </Link>
-                )}
-                {(professional || reviewResolution) && (
-                  <Link
-                    className="button button-secondary"
-                    to={{ search: location.search, hash: '#workflow-heading' }}
-                    state={location.state}
-                  >
-                    {reviewResolution ? 'Review options' : 'Manage incident'}
-                  </Link>
-                )}
-              </div>
-            </section>
-          )}
-          <div
-            className={
-              professional
-                ? 'incident-detail-grid'
-                : 'incident-detail-grid incident-reporter-grid'
-            }
-          >
-            <div className="incident-report-content incident-reporter-updates">
-              {professional ? (
-                <>
-                  {originalReport}
-                  {resolution}
-                </>
-              ) : (
-                <>
-                  {reviewResolution && resolution}
-                  {reporter && (
-                    <IncidentWorkflow incident={incident} onChanged={detail.changed} />
-                  )}
-                  {history}
-                  {!reviewResolution && resolution}
-                </>
+                </div>
               )}
-            </div>
-            <div className="incident-report-content incident-report-context">
-              {!professional && originalReport}
-              <aside
-                className="panel detail-panel incident-metadata"
-                aria-labelledby="information-heading"
-              >
-                <h2 id="information-heading">Incident information</h2>
-                <dl>
-                  <div>
-                    <dt>Category</dt>
-                    <dd>
-                      {incident.category
-                        ? categoryLabels[incident.category]
-                        : 'Not assessed'}
-                    </dd>
-                  </div>
-                  {!showAssignmentInSummary && (
-                    <div>
-                      <dt>Assigned analyst</dt>
-                      <dd>
-                        {assignmentLabel}
-                        {incident.assigned_analyst && (
-                          <span className="metadata-id">
-                            {incident.assigned_analyst.id}
-                          </span>
-                        )}
-                      </dd>
-                    </div>
-                  )}
-                  <div>
-                    <dt>Reported by</dt>
-                    <dd>
-                      {incident.reporter_id === user?.id ? (
-                        'You'
-                      ) : (
-                        <span className="metadata-id">{incident.reporter_id}</span>
-                      )}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Last updated</dt>
-                    <dd>
-                      <time dateTime={incident.updated_at}>
-                        {dateTime(incident.updated_at)}
-                      </time>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Incident ID</dt>
-                    <dd className="metadata-id">{incident.id}</dd>
-                  </div>
-                  {incident.resolution_note === null && (
-                    <div>
-                      <dt>Resolution</dt>
-                      <dd className="muted">No resolution has been recorded.</dd>
-                    </div>
-                  )}
-                </dl>
-                <p className="metadata-hint">Times are shown in your local time zone.</p>
-              </aside>
-            </div>
-            {!professional && (
-              <div className="incident-public-discussion">{discussion}</div>
-            )}
+            </header>
+            <nav className="incident-tabs" aria-label="Incident sections">
+              {available.map(({ id, label }) => (
+                <Link
+                  key={id}
+                  to={sectionLink(id)}
+                  state={location.state}
+                  aria-current={active === id ? 'page' : undefined}
+                >
+                  {id === 'history' && !professional ? 'Status history' : label}
+                </Link>
+              ))}
+            </nav>
           </div>
+          <IncidentPanel active={active === 'overview'}>
+            <IncidentOverview incident={incident} reporter={reporter}>
+              {!professional && reporter && (
+                <IncidentWorkflow incident={incident} onChanged={detail.changed} />
+              )}
+            </IncidentOverview>
+          </IncidentPanel>
           {professional && (
-            <div className="incident-staff-content">
-              <IncidentWorkflow incident={incident} onChanged={detail.changed} />
+            <IncidentPanel active={active === 'workflow'}>
+              <IncidentWorkflow
+                incident={incident}
+                onChanged={detail.changed}
+                discussionLink={
+                  <Link
+                    to={sectionLink('discussion', '#comments-heading')}
+                    state={location.state}
+                  >
+                    Discussion
+                  </Link>
+                }
+              />
+            </IncidentPanel>
+          )}
+          <IncidentPanel active={active === 'discussion'}>
+            <IncidentDiscussion
+              incident={incident}
+              professional={professional}
+              revision={detail.revision}
+              onChanged={detail.retry}
+            />
+          </IncidentPanel>
+          {professional && (
+            <IncidentPanel active={active === 'assessment'}>
               <AssessmentPanel
-                incidentId={incident.id}
+                incidentId={id}
                 incident={incident}
                 onChanged={detail.retry}
               />
-              {history}
-              {discussion}
-            </div>
+            </IncidentPanel>
+          )}
+          {(reporter || professional) && (
+            <IncidentPanel active={active === 'history'}>
+              <div className="incident-report-content">
+                {reporter && (
+                  <IncidentTimeline incidentId={id} revision={detail.revision} />
+                )}
+                {professional && (
+                  <IncidentAuditHistory incidentId={id} revision={detail.revision} />
+                )}
+              </div>
+            </IncidentPanel>
           )}
         </>
       )}

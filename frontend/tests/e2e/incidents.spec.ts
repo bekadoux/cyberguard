@@ -508,13 +508,15 @@ test('opens read-only detail and returns to the same list filters', async ({ pag
   await expect(page.getByText('Unassigned', { exact: true })).toBeVisible();
   await expect(page.getByText('No resolution has been recorded.')).toBeVisible();
   await expect(page.locator('.incident-heading-badges')).not.toContainText('P2 · High');
+  await page.getByRole('link', { name: 'Discussion', exact: true }).click();
   await page.reload();
   await expect(page.getByRole('heading', { name: first.title })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Public discussion' })).toBeVisible();
   await page.getByRole('link', { name: 'Back to incidents' }).click();
   await expect(page).toHaveURL('/incidents?status=submitted');
 });
 
-test('shows the original report beside status history on desktop and before mobile discussion', async ({
+test('keeps Overview compact and makes the reporter sections directly reachable', async ({
   page,
 }) => {
   await page.route(`**/api/incidents/${first.id}`, (route) =>
@@ -522,18 +524,34 @@ test('shows the original report beside status history on desktop and before mobi
   );
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(`/incidents/${first.id}`);
+  const nav = page.getByRole('navigation', { name: 'Incident sections' });
   const original = page.getByRole('region', { name: 'Original report' });
-  const history = page.getByRole('region', { name: 'Status history' });
-  const discussion = page.getByRole('region', { name: 'Public discussion' });
+  const facts = page.getByRole('complementary', { name: 'Incident information' });
   await expect(original).toBeInViewport();
   const desktopReport = (await original.boundingBox())!;
-  const desktopHistory = (await history.boundingBox())!;
-  expect(desktopReport.x).toBeGreaterThan(desktopHistory.x);
-  expect(desktopReport.y).toBeCloseTo(desktopHistory.y, 0);
+  const desktopFacts = (await facts.boundingBox())!;
+  expect(desktopFacts.x).toBeGreaterThan(desktopReport.x);
+  expect(desktopFacts.y).toBeCloseTo(desktopReport.y, 0);
+  await expect(nav.getByRole('link')).toHaveText([
+    'Overview',
+    'Discussion',
+    'Status history',
+  ]);
+  await expect(page.getByRole('heading', { name: 'Status history' })).toHaveCount(0);
   await page.setViewportSize({ width: 375, height: 667 });
-  const mobileReport = (await original.boundingBox())!;
-  expect(mobileReport.y).toBeGreaterThan((await history.boundingBox())!.y);
-  expect(mobileReport.y).toBeLessThan((await discussion.boundingBox())!.y);
+  expect((await facts.boundingBox())!.y).toBeGreaterThan(
+    (await original.boundingBox())!.y,
+  );
+  await nav.getByRole('link', { name: 'Discussion' }).press('Enter');
+  await expect(page).toHaveURL(/\?tab=discussion$/);
+  await expect(page.getByLabel('Your message')).toBeInViewport();
+  await expect(original).toBeHidden();
+  await expect(nav.getByRole('link', { name: 'Discussion' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await page.goBack();
+  await expect(original).toBeVisible();
 });
 
 test('updates the incident status and reporter timeline after a public reply', async ({
@@ -575,18 +593,21 @@ test('updates the incident status and reporter timeline after a public reply', a
 
   await page.goto(`/incidents/${first.id}`);
   await expect(page.locator('.page-heading').getByText('Action needed')).toBeVisible();
-  await page.getByRole('link', { name: 'Go to discussion' }).click();
-  await expect(page).toHaveURL(/#comments-heading$/);
-  await expect(page.getByRole('heading', { name: 'Public discussion' })).toBeFocused();
+  const historyTab = page.getByRole('link', { name: 'Status history' });
+  await historyTab.click();
   const events = page
     .getByRole('region', { name: 'Status history' })
     .getByRole('listitem');
   await expect(events).toHaveText([/^Awaiting reporter/]);
+  await page.getByRole('link', { name: 'Go to discussion' }).click();
+  await expect(page).toHaveURL(/#comments-heading$/);
+  await expect(page.getByRole('heading', { name: 'Public discussion' })).toBeFocused();
   await page.getByLabel('Your message').fill('Synthetic follow-up');
   await page.getByRole('button', { name: 'Post comment' }).click();
   await expect(
     page.locator('.page-heading').getByText('Investigating', { exact: true }),
   ).toBeVisible();
+  await historyTab.click();
   await expect(events).toHaveText([/^Investigating/, /^Awaiting reporter/]);
   await expect(page.getByRole('link', { name: 'Go to discussion' })).toHaveCount(0);
 });
@@ -693,6 +714,11 @@ for (const role of ['analyst', 'admin'] as const) {
     await expect(page.getByRole('heading', { name: first.title })).toBeVisible();
     await expect(badges.getByText('Submitted', { exact: true })).toBeVisible();
     await expect(badges.getByText('P1 · Critical', { exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'History', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Status history' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Staff audit history' }),
+    ).toBeVisible();
   });
 }
 
@@ -749,17 +775,19 @@ test('searches and pages active analysts without discarding incident drafts', as
     return r.fulfill({ json: { updated: true } });
   });
   await page.goto(`/incidents/${first.id}`);
+  await page.getByRole('link', { name: 'Workflow', exact: true }).click();
+  await page.getByText('Assign / reassign', { exact: true }).click();
   await expect(page.getByText('No matching active analysts.')).toBeVisible();
   await page.getByLabel('Resolution note').fill('Unsubmitted note');
+  await expect(page.getByLabel('Archive reason')).toBeHidden();
+  await page.getByText('Archive incident', { exact: true }).click();
   await page.getByLabel('Archive reason').fill('Unsubmitted reason');
   await page.getByLabel('Username prefix').fill('sam');
   await page.getByRole('button', { name: 'Search analysts' }).click();
   await page.getByRole('button', { name: 'Next analysts' }).click();
   await page.getByLabel('Active analyst').selectOption(laterAnalyst.id);
   await page.getByRole('button', { name: 'Save assignment' }).click();
-  await expect(
-    page.getByRole('region', { name: 'Assignment and next steps' }),
-  ).toContainText('sam_2');
+  await expect(page.locator('.incident-heading-meta')).toContainText('sam_2');
   expect(queries.slice(-2)).toEqual([
     { eligible: 'analyst', limit: '50', q: 'sam' },
     { eligible: 'analyst', limit: '50', q: 'sam', cursor: 'sam_1' },
@@ -802,7 +830,7 @@ test('discards staff drafts and internal activity on a shared-cookie role change
       },
     }),
   );
-  await page.goto(`/incidents/${first.id}`);
+  await page.goto(`/incidents/${first.id}?tab=discussion`);
   await expect(page.getByText('Internal staff note')).toBeVisible();
   await expect(
     page.getByText('Your public reply will reopen the investigation.'),
@@ -839,7 +867,7 @@ test('removes the previously loaded incident and its drafts when revalidation de
     }
     return r.fulfill({ json: { comments: [] } });
   });
-  await page.goto(`/incidents/${first.id}`);
+  await page.goto(`/incidents/${first.id}?tab=discussion`);
   await page.getByLabel('Your message').fill('Follow-up');
   await page.getByRole('button', { name: 'Post comment' }).click();
   await expect(page.getByRole('heading', { name: 'Incident not found' })).toBeVisible();
