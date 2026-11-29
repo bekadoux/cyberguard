@@ -88,3 +88,5 @@ flowchart LR
 
 Domain specification: [English](docs/domain-specification.md) ·
 [Slovak](docs/domain-specification.sk.md).
+
+Assignment data: [VCDB preparation and analysis](docs/vcdb-data.md).
