@@ -232,6 +232,70 @@ test('uses opaque cursors and restarts traversal when filters change', async ({
   await expect(page).toHaveURL('/incidents');
 });
 
+test('keeps the no-recommendation filter through pagination and detail navigation', async ({
+  page,
+}) => {
+  await identity(page, analyst);
+  const queries: URLSearchParams[] = [];
+  await page.route('**/api/incidents?*', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    queries.push(params);
+    const filtered = params.get('ai_recommendation') === 'none';
+    const hasCursor = params.has('cursor');
+    return route.fulfill({
+      json: {
+        incidents: !filtered || hasCursor ? [first] : [second],
+        next_cursor: filtered && !hasCursor ? 'filtered-next' : null,
+      },
+    });
+  });
+  await page.route(`**/api/incidents/${second.id}`, (route) =>
+    route.fulfill({ json: { incident: { ...detail, ...second } } }),
+  );
+
+  await page.goto('/incidents?status=submitted');
+  await expect(page.getByRole('link', { name: first.title })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 667 });
+  await page.getByRole('button', { name: 'Filters 1' }).click();
+  await page.getByLabel('AI recommendation').selectOption('none');
+  await expect(page.getByRole('button', { name: 'Filters 2' })).toBeVisible();
+  await expect(page.getByRole('link', { name: second.title })).toBeVisible();
+  await expect(page.getByRole('link', { name: first.title })).toHaveCount(0);
+  await expect(page).toHaveURL('/incidents?status=submitted&ai_recommendation=none');
+  expect(Object.fromEntries(queries.at(-1)!)).toEqual({
+    limit: '20',
+    status: 'submitted',
+    ai_recommendation: 'none',
+  });
+  await page.getByRole('button', { name: 'Load more', exact: true }).click();
+  await expect(page.getByRole('link', { name: first.title })).toBeVisible();
+  expect(Object.fromEntries(queries.at(-1)!)).toEqual({
+    limit: '20',
+    status: 'submitted',
+    ai_recommendation: 'none',
+    cursor: 'filtered-next',
+  });
+  await page.getByRole('link', { name: second.title }).click();
+  await page.getByRole('link', { name: 'Back to incidents' }).click();
+  await expect(page).toHaveURL('/incidents?status=submitted&ai_recommendation=none');
+  await expect(page.getByRole('link', { name: second.title })).toBeVisible();
+  expect(queries.at(-1)?.has('cursor')).toBe(false);
+});
+
+test('does not request an AI recommendation filter for an employee deep link', async ({
+  page,
+}) => {
+  let requests = 0;
+  await page.route('**/api/incidents?*', (route) => {
+    requests++;
+    return route.fulfill({ json: { incidents: [], next_cursor: null } });
+  });
+  await page.goto('/incidents?ai_recommendation=none');
+  await expect(page.getByRole('heading', { name: 'Unsupported filters' })).toBeVisible();
+  await expect(page.getByLabel('AI recommendation')).toHaveCount(0);
+  expect(requests).toBe(0);
+});
+
 test('lets employees filter by the Action needed status shown on their reports', async ({
   page,
 }) => {

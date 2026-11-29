@@ -62,6 +62,7 @@ export type IncidentDetail = IncidentSummary & {
 export type IncidentFilters = {
   status: IncidentStatus | '';
   category: IncidentCategory | '';
+  aiRecommendation: 'none' | '';
 };
 
 export const isUUID = (value: unknown): value is string =>
@@ -176,19 +177,16 @@ export function incidentListBackLink(state: unknown): string {
 
 export function readFilters(params: URLSearchParams): IncidentFilters | null {
   for (const [key, value] of params) {
-    if (
-      params.getAll(key).length !== 1 ||
-      !value ||
-      (key === 'status'
-        ? !hasLabel(statusLabels, value)
-        : key === 'category'
-          ? !hasLabel(categoryLabels, value)
-          : true)
-    )
-      return null;
+    if (params.getAll(key).length !== 1 || !value) return null;
+    if (key === 'status' && hasLabel(statusLabels, value)) continue;
+    if (key === 'category' && hasLabel(categoryLabels, value)) continue;
+    if (key === 'ai_recommendation' && value === 'none') continue;
+    return null;
   }
   return {
     status: (params.get('status') ?? '') as IncidentFilters['status'],
     category: (params.get('category') ?? '') as IncidentFilters['category'],
+    aiRecommendation: (params.get('ai_recommendation') ??
+      '') as IncidentFilters['aiRecommendation'],
   };
 }

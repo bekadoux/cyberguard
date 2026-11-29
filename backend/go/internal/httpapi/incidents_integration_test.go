@@ -207,6 +207,79 @@ func TestIncidentHTTPPostgresIntegration(t *testing.T) {
 			t.Fatal("list grant must not permit reading worker claims")
 		}
 	})
+	t.Run("no recommendation filters completed real assessments before pagination", func(t *testing.T) {
+		const abstained = `{"triage":{"suggested_category":null}}`
+		matching := make(map[string]bool)
+		for _, fixture := range []struct {
+			cookie                     *http.Cookie
+			status, source, assessment string
+			matches                    bool
+		}{
+			{a, "completed", "kev_llm", abstained, true},
+			{analyst, "completed", "kev_llm", abstained, true},
+			{a, "completed", "kev_llm", `{"triage":{"suggested_category":"phishing"}}`, false},
+			{a, "completed", "fake", abstained, false},
+			{a, "completed", "kev_llm", `{"triage":{}}`, false},
+			{a, "failed", "", "", false},
+			{a, "queued", "", "", false},
+		} {
+			w := authRequest(router, http.MethodPost, "/incidents", validIncident, fixture.cookie)
+			if w.Code != http.StatusCreated {
+				t.Fatalf("create recommendation fixture: %d %s", w.Code, w.Body)
+			}
+			rowID := incidentJSON(t, w)["incident"].(map[string]any)["id"].(string)
+			if _, err := incidentDB.Migrator.Exec(ctx, `UPDATE incidents SET category='phishing' WHERE id=$1`, rowID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := incidentDB.Migrator.Exec(ctx, `UPDATE assessment_jobs SET status=$2 WHERE incident_id=$1`, rowID, fixture.status); err != nil {
+				t.Fatal(err)
+			}
+			if fixture.assessment != "" {
+				if _, err := incidentDB.Migrator.Exec(ctx, `INSERT INTO assessment_results
+					(job_id, incident_id, assessment, source_kind)
+					SELECT id, incident_id, $2::jsonb, $3 FROM assessment_jobs WHERE incident_id=$1`,
+					rowID, fixture.assessment, fixture.source); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if fixture.matches {
+				matching[rowID] = true
+			}
+		}
+
+		const base = "/incidents?ai_recommendation=none&status=submitted&category=phishing&limit=1"
+		for _, cookie := range []*http.Cookie{analyst, admin} {
+			seen := make(map[string]bool)
+			path := base
+			for i := range len(matching) {
+				w := authRequest(router, http.MethodGet, path, "", cookie)
+				if w.Code != http.StatusOK || strings.Contains(w.Body.String(), `"suggested_category"`) {
+					t.Fatalf("filtered list failed or exposed assessment output: %d %s", w.Code, w.Body)
+				}
+				page := incidentJSON(t, w)
+				rows := page["incidents"].([]any)
+				if len(rows) != 1 {
+					t.Fatalf("expected one matching incident on page %d, got %d", i+1, len(rows))
+				}
+				rowID := rows[0].(map[string]any)["id"].(string)
+				if !matching[rowID] || seen[rowID] {
+					t.Fatalf("unexpected or duplicate incident: %s", rowID)
+				}
+				seen[rowID] = true
+				cursor, hasNext := page["next_cursor"].(string)
+				if hasNext != (i < len(matching)-1) {
+					t.Fatalf("unexpected next cursor on page %d", i+1)
+				}
+				path = base + "&cursor=" + url.QueryEscape(cursor)
+			}
+		}
+		if w := authRequest(router, http.MethodGet, base, "", a); w.Code != http.StatusForbidden {
+			t.Fatalf("employee used staff filter: %d %s", w.Code, w.Body)
+		}
+		if w := authRequest(router, http.MethodGet, "/incidents?ai_recommendation=unknown", "", analyst); w.Code != http.StatusBadRequest {
+			t.Fatalf("unknown recommendation filter accepted: %d %s", w.Code, w.Body)
+		}
+	})
 	t.Run("incident database failure is safe", func(t *testing.T) {
 		incidentDB.Runtime.Close()
 		w := authRequest(router, http.MethodGet, "/incidents", "", a)

@@ -31,7 +31,8 @@ A new browser route also needs the [gateway's SPA allowlist](deployment.md#gatew
 
 ## Incident and assessment views
 
-The list uses cursor pagination with status and category filters. Incident detail
+The list uses cursor pagination with status and category filters. Staff can also
+filter for completed real assessments with no category recommendation. Incident detail
 opens on Overview, with linkable sections for Discussion, History, and staff-only
 AI Assessment. A contextual action rail opens workflow forms without leaving the
 incident; on narrow screens these open as full-screen sheets. Workflow and discussion

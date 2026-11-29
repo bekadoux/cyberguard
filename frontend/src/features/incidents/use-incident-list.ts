@@ -27,7 +27,8 @@ export function useIncidentList(filters: IncidentFilters | null) {
   const more = useRef<AbortController | null>(null);
   const status = filters?.status;
   const category = filters?.category;
-  const source = `${status ?? 'invalid'}/${category ?? 'invalid'}/${reload}`;
+  const aiRecommendation = filters?.aiRecommendation;
+  const source = `${status ?? 'invalid'}/${category ?? 'invalid'}/${aiRecommendation ?? 'invalid'}/${reload}`;
 
   useEffect(() => {
     const version = ++generation.current;
@@ -36,10 +37,20 @@ export function useIncidentList(filters: IncidentFilters | null) {
     more.current = null;
     async function load() {
       setState({ ...initial, source });
-      if (pending || status === undefined || category === undefined) return;
+      if (
+        pending ||
+        status === undefined ||
+        category === undefined ||
+        aiRecommendation === undefined
+      )
+        return;
       try {
         const page = await runProtected(() =>
-          incidentsApi.list({ status, category }, undefined, controller.signal),
+          incidentsApi.list(
+            { status, category, aiRecommendation },
+            undefined,
+            controller.signal,
+          ),
         );
         if (generation.current === version && !controller.signal.aborted)
           setState({
@@ -61,10 +72,16 @@ export function useIncidentList(filters: IncidentFilters | null) {
       more.current?.abort();
       more.current = null;
     };
-  }, [status, category, source, pending, runProtected]);
+  }, [status, category, aiRecommendation, source, pending, runProtected]);
 
   const loadMore = useCallback(async () => {
-    if (!state.cursor || more.current || status === undefined || category === undefined)
+    if (
+      !state.cursor ||
+      more.current ||
+      status === undefined ||
+      category === undefined ||
+      aiRecommendation === undefined
+    )
       return;
     const controller = new AbortController();
     more.current = controller;
@@ -72,7 +89,11 @@ export function useIncidentList(filters: IncidentFilters | null) {
     setState((previous) => ({ ...previous, phase: 'more', error: null }));
     try {
       const page = await runProtected(() =>
-        incidentsApi.list({ status, category }, state.cursor!, controller.signal),
+        incidentsApi.list(
+          { status, category, aiRecommendation },
+          state.cursor!,
+          controller.signal,
+        ),
       );
       if (page.next_cursor === state.cursor) invalidResponse();
       if (version === generation.current && !controller.signal.aborted) {
@@ -97,7 +118,7 @@ export function useIncidentList(filters: IncidentFilters | null) {
     } finally {
       if (more.current === controller) more.current = null;
     }
-  }, [state.cursor, status, category, source, runProtected]);
+  }, [state.cursor, status, category, aiRecommendation, source, runProtected]);
 
   return {
     ...(state.source === source ? state : initial),

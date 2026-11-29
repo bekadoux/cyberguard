@@ -527,6 +527,9 @@
     grid-column: 1 / -1;
     justify-self: start;
   }
+  .incident-ai-filter {
+    grid-column: 1 / -1;
+  }
   .incident-filter {
     min-width: 0;
   }

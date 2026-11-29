@@ -116,6 +116,15 @@ paths:
           name: category
           schema:
             $ref: '#/components/schemas/IncidentCategory'
+        - in: query
+          name: ai_recommendation
+          description: >-
+            Staff only. Selects incidents whose completed initial real assessment has
+            no suggested category. Missing, pending, failed, and synthetic assessments
+            do not match. Employees receive 403.
+          schema:
+            type: string
+            enum: [none]
       responses:
         '200':
           description: Permitted summaries; empty collection is [], not null.

@@ -274,6 +274,12 @@ func (a *IncidentAPI) list(w http.ResponseWriter, r *http.Request) {
 			options.Status = values[0]
 		case "category":
 			options.Category = values[0]
+		case "ai_recommendation":
+			if values[0] != "none" {
+				incidentError(w, incidents.ErrInvalid)
+				return
+			}
+			options.WithoutAIRecommendation = true
 		default:
 			incidentError(w, incidents.ErrInvalid)
 			return

@@ -50,6 +50,7 @@ type Input struct {
 type ListOptions struct {
 	Limit                    int
 	Cursor, Status, Category string
+	WithoutAIRecommendation  bool
 }
 
 type Page struct {
@@ -148,14 +149,18 @@ func (s *Service) List(ctx context.Context, user auth.User, options ListOptions)
 	if err != nil {
 		return Page{}, err
 	}
+	if options.WithoutAIRecommendation && !company {
+		return Page{}, ErrForbidden
+	}
 	if options.Limit < 1 || options.Limit > MaxLimit ||
 		(options.Status != "" && !ValidStatus(options.Status)) || (options.Category != "" && !ValidCategory(options.Category)) {
 		return Page{}, fmt.Errorf("%w: unsupported filters or page size", ErrInvalid)
 	}
 	args := db.ListVisibleIncidentsParams{
 		ActorID: actor, ReadCompany: company, PageLimit: int32(options.Limit + 1),
-		StatusFilter:   pgtype.Text{String: options.Status, Valid: options.Status != ""},
-		CategoryFilter: pgtype.Text{String: options.Category, Valid: options.Category != ""},
+		StatusFilter:            pgtype.Text{String: options.Status, Valid: options.Status != ""},
+		CategoryFilter:          pgtype.Text{String: options.Category, Valid: options.Category != ""},
+		WithoutAiRecommendation: options.WithoutAIRecommendation,
 	}
 	if options.Cursor != "" {
 		created, id, err := decodeCursor(options.Cursor)
