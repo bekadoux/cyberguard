@@ -208,11 +208,9 @@ function ScopedDetail({ id }: { id: string }) {
                 </>
               ) : (
                 <>
-                  {reviewResolution && (
-                    <>
-                      {resolution}
-                      <IncidentWorkflow incident={incident} onChanged={detail.changed} />
-                    </>
+                  {reviewResolution && resolution}
+                  {reporter && (
+                    <IncidentWorkflow incident={incident} onChanged={detail.changed} />
                   )}
                   {history}
                   {!reviewResolution && resolution}

@@ -555,6 +555,53 @@ test('updates the incident status and reporter timeline after a public reply', a
   await expect(page.getByRole('link', { name: 'Go to discussion' })).toHaveCount(0);
 });
 
+for (const [status, label] of [
+  ['closed', 'Closed'],
+  ['investigating', 'Investigating'],
+] as const) {
+  test(`keeps the reporter's transition confirmation after the incident becomes ${status}`, async ({
+    page,
+  }) => {
+    const incidentPath = `/api/incidents/${first.id}`;
+    let currentStatus = 'resolved';
+    await page.route(`**${incidentPath}`, (route) =>
+      route.fulfill({
+        json: {
+          incident: {
+            ...detail,
+            status: currentStatus,
+            resolution_note: 'Service restored.',
+          },
+        },
+      }),
+    );
+    await page.route(`**${incidentPath}/transition`, (route) => {
+      expect(route.request().postDataJSON().status).toBe(status);
+      currentStatus = status;
+      return route.fulfill({ json: { status } });
+    });
+
+    await page.goto(`/incidents/${first.id}`);
+    await page.getByRole('link', { name: 'Review options' }).click();
+    await page.getByLabel('Next action').selectOption(status);
+    if (status === 'investigating') {
+      await page.getByLabel('Reason (required)', { exact: true }).fill('Still affected');
+    }
+    await page.getByRole('button', { name: 'Apply transition' }).press('Enter');
+    await expect(
+      page.locator('.page-heading').getByText(label, { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Resolution options' })).toHaveCount(
+      0,
+    );
+    const confirmation = page.getByRole('status').filter({
+      hasText: 'Incident status updated.',
+    });
+    await expect(confirmation).toBeVisible();
+    await expect(confirmation).toBeFocused();
+  });
+}
+
 for (const role of ['analyst', 'admin'] as const) {
   test(`respects ${role} professional and own-reporter projections`, async ({ page }) => {
     const user = { ...analyst, role };

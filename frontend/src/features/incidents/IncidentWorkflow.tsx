@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/use-auth';
 import type { IncidentDetail, IncidentStatus } from './model';
 import { AssignmentPicker } from './AssignmentPicker';
@@ -28,6 +28,7 @@ export function IncidentWorkflow({
   const [status, setStatus] = useState<IncidentStatus | ''>('');
   const [reason, setReason] = useState('');
   const [archiveReason, setArchiveReason] = useState('');
+  const confirmationRef = useRef<HTMLParagraphElement>(null);
   const canEdit =
     user?.role === 'admin' ||
     (user?.role === 'analyst' && incident.assigned_analyst_id === user.id);
@@ -36,6 +37,12 @@ export function IncidentWorkflow({
     incident.status === 'submitted' &&
     !incident.assigned_analyst_id;
   const transitions = availableTransitions(incident, user?.role, user?.id);
+  const showActions = user?.role !== 'employee' || transitions.length > 0;
+  useEffect(() => {
+    if (!showActions && success && document.activeElement === document.body)
+      confirmationRef.current?.focus();
+  }, [showActions, success]);
+
   async function submit(
     action: () => Promise<unknown>,
     message: string,
@@ -62,6 +69,13 @@ export function IncidentWorkflow({
     status === 'false_positive' ||
     (status === 'investigating' &&
       (incident.status === 'resolved' || terminal.includes(incident.status)));
+  if (!showActions)
+    return success ? (
+      <p ref={confirmationRef} role="status" className="notice" tabIndex={-1}>
+        {success}
+      </p>
+    ) : null;
+
   return (
     <section
       className="panel detail-panel workflow-card"
