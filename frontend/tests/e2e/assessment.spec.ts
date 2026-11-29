@@ -302,10 +302,27 @@ test('recovers a concurrent review and keeps it read-only after reassignment', a
   expect(reads).toBe(eligibleReads);
 });
 
-test('an unassigned analyst can read a saved review but cannot review a new job', async ({
+test('an unassigned analyst can read a saved review and claim the incident to review a new job', async ({
   page,
 }) => {
   let job = completedAssessment.job;
+  let claimed = false;
+  await page.route(`**/api/incidents/${first.id}`, (route) =>
+    route.fulfill({
+      json: {
+        incident: {
+          ...detail,
+          status: claimed ? 'triage' : 'submitted',
+          assigned_analyst_id: claimed ? analyst.id : null,
+          assigned_analyst: claimed ? analyst : null,
+        },
+      },
+    }),
+  );
+  await page.route(`**/api/incidents/${first.id}/claim`, (route) => {
+    claimed = true;
+    return route.fulfill({ json: { status: 'triage', assigned_analyst_id: analyst.id } });
+  });
   await page.route('**/ai/incidents/*/assessment', (r) =>
     r.fulfill({ json: { ...completedAssessment, job } }),
   );
@@ -336,6 +353,11 @@ test('an unassigned analyst can read a saved review but cannot review a new job'
   await expect(page.getByText('Loading human review…')).toHaveCount(0);
   await expect(recorded).toHaveCount(0);
   await expect(form).toHaveCount(0);
+  const readOnly = page.getByRole('region', { name: 'Human review', exact: true });
+  await expect(readOnly).toContainText('Claim this incident to submit a human review.');
+  await page.getByRole('button', { name: 'Claim incident' }).click();
+  await expect(form.getByLabel('Decision')).toBeVisible();
+  await expect(readOnly).toHaveCount(0);
 });
 for (const role of ['employee', 'analyst', 'admin'] as const) {
   test(`applies ${role} assessment access on the reporter's own record`, async ({

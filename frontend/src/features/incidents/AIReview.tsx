@@ -92,7 +92,20 @@ function JobReviewPanel({ assessment, incident, version, onChanged }: Props) {
   const canSubmit =
     user?.role === 'admin' ||
     (user?.role === 'analyst' && incident.assigned_analyst_id === user.id);
-  if (!canSubmit || terminal.includes(incident.status)) return null;
+  const closedToReview = terminal.includes(incident.status);
+  if (!canSubmit || closedToReview)
+    return (
+      <section className="workflow-form" aria-label="Human review">
+        <h3>Human review</h3>
+        <p className="muted">
+          {closedToReview
+            ? 'This incident is closed to new reviews.'
+            : incident.status === 'submitted' && !incident.assigned_analyst_id
+              ? 'Claim this incident to submit a human review.'
+              : 'Only the assigned analyst or an administrator can submit a human review.'}
+        </p>
+      </section>
+    );
   const invalid =
     (decision === 'accepted' && (!suggested || category !== suggested)) ||
     (decision === 'corrected' &&
