@@ -184,6 +184,7 @@
 
 .incident-report-by {
   margin-bottom: 10px;
+  overflow-wrap: anywhere;
 }
 
 .incident-reported-system {
@@ -243,6 +244,10 @@
   align-items: center;
   min-height: 44px;
   font-size: 13px;
+}
+
+.incident-thread .workflow-row > strong {
+  overflow-wrap: anywhere;
 }
 
 .incident-message-meta {

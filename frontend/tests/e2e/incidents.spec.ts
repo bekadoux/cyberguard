@@ -615,6 +615,75 @@ test('updates the incident status and reporter timeline after a public reply', a
   await expect(page.getByRole('link', { name: 'Go to discussion' })).toHaveCount(0);
 });
 
+test('confirms a public reply without assuming it resumed the investigation', async ({
+  page,
+}) => {
+  let status = 'awaiting_reporter';
+  const incidentPath = `/api/incidents/${first.id}`;
+  await page.route(`**${incidentPath}`, (route) =>
+    route.fulfill({ json: { incident: { ...detail, status } } }),
+  );
+  await page.route(`**${incidentPath}/comments`, (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 201, json: { id: second.id, visibility: 'public' } })
+      : route.fulfill({ json: { comments: [] } }),
+  );
+
+  await page.goto(`/incidents/${first.id}?tab=discussion`);
+  await expect(
+    page.getByText('Your public reply will resume the investigation.'),
+  ).toBeVisible();
+  // Another reply already resumed the investigation while this view was open.
+  status = 'investigating';
+  await page.getByLabel('Your message').fill('Another detail about the incident');
+  await page.getByRole('button', { name: 'Post comment' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'posted' })).toHaveText(
+    'Public comment posted.',
+  );
+  await expect(page.locator('.incident-header').getByText('Investigating')).toBeVisible();
+});
+
+test('keeps Discussion drafts scoped to their audience after claiming an incident', async ({
+  page,
+}) => {
+  await identity(page, analyst);
+  let claimed = false;
+  const incidentPath = `/api/incidents/${first.id}`;
+  await page.route(`**${incidentPath}`, (route) =>
+    route.fulfill({
+      json: {
+        incident: {
+          ...detail,
+          status: claimed ? 'triage' : 'submitted',
+          assigned_analyst_id: claimed ? analyst.id : null,
+          assigned_analyst: claimed ? analyst : null,
+        },
+      },
+    }),
+  );
+  await page.route(`**${incidentPath}/claim`, (route) => {
+    claimed = true;
+    return route.fulfill({ json: { status: 'triage', assigned_analyst_id: analyst.id } });
+  });
+
+  await page.goto(`/incidents/${first.id}?tab=discussion`);
+  const visibility = page.getByLabel('Visibility');
+  const message = page.getByLabel('Your message');
+  await expect(visibility).toHaveValue('internal');
+  await message.fill('Internal draft');
+  await page.getByRole('button', { name: 'Claim incident' }).click();
+  await expect(visibility.getByRole('option', { name: /^Public/ })).toBeEnabled();
+  await expect(visibility).toHaveValue('internal');
+  await expect(message).toHaveValue('Internal draft');
+  await visibility.selectOption('public');
+  await expect(message).toHaveValue('');
+  await message.fill('Public draft');
+  await visibility.selectOption('internal');
+  await expect(message).toHaveValue('Internal draft');
+  await visibility.selectOption('public');
+  await expect(message).toHaveValue('Public draft');
+});
+
 test('focuses a linked incident section once the report loads', async ({ page }) => {
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
@@ -674,6 +743,37 @@ test('keeps workflow prerequisites and drafts reachable on mobile', async ({ pag
   await expect(sheet.getByLabel('Reason (optional)')).toHaveValue(
     'Waiting for a copy of the email',
   );
+});
+
+test('does not reuse a start-investigation reason when reopening a false positive', async ({
+  page,
+}) => {
+  await identity(page, { ...analyst, role: 'admin' });
+  let status = 'triage';
+  const incidentPath = `/api/incidents/${first.id}`;
+  await page.route(`**${incidentPath}`, (route) =>
+    route.fulfill({
+      json: { incident: { ...detail, status, category: 'other', severity: 'low' } },
+    }),
+  );
+  await page.route(`**${incidentPath}/transition`, (route) => {
+    status = route.request().postDataJSON().status;
+    return route.fulfill({ json: { status } });
+  });
+
+  await page.goto(`/incidents/${first.id}`);
+  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Start investigation' }).click();
+  await dialog.getByLabel('Reason (optional)').fill('Initial investigation draft');
+  await dialog.getByRole('button', { name: 'Close action' }).click();
+  await page.getByRole('button', { name: 'Mark false positive' }).click();
+  await dialog.getByLabel('Reason (required)').fill('Benign activity confirmed');
+  await dialog.getByRole('button', { name: 'Mark false positive' }).click();
+  await page.getByRole('button', { name: 'Reopen investigation' }).click();
+  await expect(dialog.getByLabel('Reason (required)')).toHaveValue('');
+  await expect(
+    dialog.getByRole('button', { name: 'Reopen investigation' }),
+  ).toBeDisabled();
 });
 
 for (const [status, label] of [
@@ -805,6 +905,57 @@ test('shows both names and copyable IDs in the open incident Details panel', asy
   ).toBeVisible();
   await details.getByText('Details', { exact: true }).click();
   await expect(reporterID).toBeHidden();
+});
+
+test('wraps long account names in the report and discussion on mobile', async ({
+  page,
+}) => {
+  await identity(page, analyst);
+  await page.setViewportSize({ width: 320, height: 667 });
+  const reporterUsername = 'w'.repeat(64);
+  const assignedAnalyst = {
+    id: '33333333-3333-4333-8333-333333333333',
+    username: 'm'.repeat(64),
+  };
+  const incidentPath = `/api/incidents/${first.id}`;
+  await page.route(`**${incidentPath}`, (route) =>
+    route.fulfill({
+      json: {
+        incident: {
+          ...detail,
+          reporter_username: reporterUsername,
+          assigned_analyst_id: assignedAnalyst.id,
+          assigned_analyst: assignedAnalyst,
+        },
+      },
+    }),
+  );
+  await page.route(`**${incidentPath}/comments`, (route) =>
+    route.fulfill({
+      json: {
+        comments: [
+          {
+            id: second.id,
+            author_id: assignedAnalyst.id,
+            text: 'Synthetic comment',
+            visibility: 'public',
+            created_at: first.created_at,
+          },
+        ],
+      },
+    }),
+  );
+
+  await page.goto(`/incidents/${first.id}`);
+  await expect(
+    page.getByRole('region', { name: 'Original report' }).getByText(reporterUsername),
+  ).toBeVisible();
+  expect(await page.locator('html').evaluate((element) => element.scrollWidth)).toBe(320);
+  await page.getByRole('link', { name: 'Discussion', exact: true }).click();
+  await expect(
+    page.getByRole('listitem').getByText(assignedAnalyst.username, { exact: true }),
+  ).toBeVisible();
+  expect(await page.locator('html').evaluate((element) => element.scrollWidth)).toBe(320);
 });
 
 test('uses the same concealed not-found state for invalid and inaccessible IDs', async ({

@@ -5,6 +5,8 @@ import type { IncidentDetail } from './model';
 import { workflowApi, type IncidentComment } from './workflow-api';
 import { actionError, incidentActorLabel, localTime } from './workflow-ui';
 
+type Visibility = IncidentComment['visibility'];
+
 export function IncidentDiscussion({
   incident,
   professional,
@@ -18,13 +20,18 @@ export function IncidentDiscussion({
 }) {
   const { user, runProtected, pending } = useAuth();
   const location = useLocation();
+  const reporter = incident.reporter_id === user?.id;
+  const canPublic =
+    reporter || user?.role === 'admin' || incident.assigned_analyst_id === user?.id;
   const [read, setRead] = useState<{
     source: string;
     comments: IncidentComment[];
     error: string;
   }>();
-  const [text, setText] = useState('');
-  const [selectedVisibility, setVisibility] = useState<'public' | 'internal'>('public');
+  const [drafts, setDrafts] = useState({ public: '', internal: '' });
+  const [visibility, setVisibility] = useState<Visibility>(
+    professional && !canPublic ? 'internal' : 'public',
+  );
   const [postError, setPostError] = useState('');
   const [posted, setPosted] = useState('');
   const [busy, setBusy] = useState(false);
@@ -52,14 +59,10 @@ export function IncidentDiscussion({
     return () => controller.abort();
   }, [incident.id, professional, runProtected, source]);
 
-  const reporter = incident.reporter_id === user?.id;
-  const canPublic =
-    reporter || user?.role === 'admin' || incident.assigned_analyst_id === user?.id;
-  const visibility = !professional
-    ? 'public'
-    : canPublic
-      ? selectedVisibility
-      : 'internal';
+  // Losing public access must never reclassify a draft. Regaining it requires
+  // choosing Public again to return to that draft.
+  if (professional && !canPublic && visibility === 'public') setVisibility('internal');
+  const text = drafts[visibility];
   const canPost = visibility === 'internal' ? professional : canPublic;
   const resumes = reporter && incident.status === 'awaiting_reporter';
   const reopens = reporter && incident.status === 'resolved';
@@ -74,15 +77,9 @@ export function IncidentDiscussion({
       await runProtected(() =>
         workflowApi.addComment(incident.id, text.trim(), visibility),
       );
-      setText('');
+      setDrafts((previous) => ({ ...previous, [visibility]: '' }));
       setPosted(
-        visibility === 'internal'
-          ? 'Internal note posted.'
-          : resumes
-            ? 'Reply posted. The investigation has resumed.'
-            : reopens
-              ? 'Reply posted. The investigation has reopened.'
-              : 'Public comment posted.',
+        visibility === 'internal' ? 'Internal note posted.' : 'Public comment posted.',
       );
       onChanged();
     } catch (error) {
@@ -167,9 +164,8 @@ export function IncidentDiscussion({
             Visibility
             <select
               value={visibility}
-              onChange={(event) =>
-                setVisibility(event.target.value as 'public' | 'internal')
-              }
+              disabled={busy}
+              onChange={(event) => setVisibility(event.target.value as Visibility)}
             >
               <option value="public" disabled={!canPublic}>
                 Public — visible to reporter
@@ -194,7 +190,10 @@ export function IncidentDiscussion({
             rows={3}
             value={text}
             disabled={busy}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => {
+              const value = event.target.value;
+              setDrafts((previous) => ({ ...previous, [visibility]: value }));
+            }}
           />
         </label>
         {(reopens || resumes) && (

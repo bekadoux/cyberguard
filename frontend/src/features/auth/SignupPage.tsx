@@ -14,7 +14,7 @@ function signupError(error: ApiError): string {
   if (error.status === 409)
     return 'This username is unavailable. Choose a different one.';
   if (error.status === 400)
-    return 'The account details do not meet registration requirements. Check the username and password.';
+    return 'Check that your username is 3–64 characters, starts with a letter or digit, and contains only letters A–Z, digits, dots, underscores or hyphens. Use a nonblank password of 12–128 UTF-8 bytes.';
   if (error.status === 429)
     return 'Too many registration attempts. Please try again later.';
   if (error.status === 403)
@@ -178,23 +178,16 @@ export function SignupPage() {
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
-                  placeholder="Choose a username"
+                  placeholder="3–64 characters"
                   required
                   disabled={busy}
                   aria-invalid={!!errors.username}
-                  aria-describedby={
-                    errors.username ? 'signup-username-error' : 'signup-username-hint'
-                  }
+                  aria-describedby={errors.username ? 'signup-username-error' : undefined}
                 />
               </div>
-              {errors.username ? (
+              {errors.username && (
                 <p id="signup-username-error" className="field-error">
                   {errors.username}
-                </p>
-              ) : (
-                <p id="signup-username-hint" className="field-hint">
-                  Use 3–64 letters (A–Z), digits, dots, underscores or hyphens. Start with
-                  a letter or digit.
                 </p>
               )}
             </div>
@@ -209,13 +202,11 @@ export function SignupPage() {
                   onChange={(event) => setPassword(event.target.value)}
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="new-password"
-                  placeholder="Create a password"
+                  placeholder="12–128 UTF-8 bytes"
                   required
                   disabled={busy}
                   aria-invalid={!!errors.password}
-                  aria-describedby={
-                    errors.password ? 'signup-password-error' : 'signup-password-hint'
-                  }
+                  aria-describedby={errors.password ? 'signup-password-error' : undefined}
                 />
                 <button
                   type="button"
@@ -232,13 +223,9 @@ export function SignupPage() {
                   )}
                 </button>
               </div>
-              {errors.password ? (
+              {errors.password && (
                 <p id="signup-password-error" className="field-error">
                   {errors.password}
-                </p>
-              ) : (
-                <p id="signup-password-hint" className="field-hint">
-                  12–128 UTF-8 bytes. Do not reuse another account’s password.
                 </p>
               )}
             </div>

@@ -207,11 +207,6 @@
   font-size: 17px;
 }
 
-:root[data-theme='dark'] .login-panel:not(.signup-panel) .sign-in-button {
-  width: auto;
-  min-width: min(188px, 100%);
-}
-
 .auth-switch {
   margin-top: 14px;
   color: var(--text-muted);
@@ -350,10 +345,6 @@
   .auth-aside {
     width: 100%;
     max-width: 512px;
-  }
-
-  :root[data-theme='dark'] .login-panel:not(.signup-panel) .sign-in-button {
-    width: 100%;
   }
 
   .auth-aside {

@@ -341,10 +341,12 @@ test('applies the slate and violet palettes to login and browser chrome', async 
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   const themeColor = page.locator('meta[name="theme-color"]');
   const signIn = page.getByRole('button', { name: 'Sign in', exact: true });
+  const signInWidth = await signIn.evaluate((element) => getComputedStyle(element).width);
   for (const { theme, meta, canvas, surface, primary, onPrimary } of [
     {
       theme: 'light',
@@ -373,6 +375,7 @@ test('applies the slate and violet palettes to login and browser chrome', async 
       );
       await expect(signIn).toHaveCSS('background-color', primary);
       await expect(signIn).toHaveCSS('color', onPrimary);
+      await expect(signIn).toHaveCSS('width', signInWidth);
     });
   }
 });

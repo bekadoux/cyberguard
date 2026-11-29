@@ -15,6 +15,10 @@ import {
 
 export type WorkflowAction = 'assign' | 'edit' | 'archive' | WorkflowTransition;
 
+function reasonDraftKey(action: WorkflowAction, current: IncidentStatus) {
+  return action === 'archive' ? action : `${current}/${action}`;
+}
+
 function actionLabel(action: WorkflowAction, current: IncidentStatus): string {
   switch (action) {
     case 'investigating':
@@ -63,7 +67,7 @@ export function IncidentWorkflow({
     text: string;
   }>();
   const [success, setSuccess] = useState('');
-  const [reasons, setReasons] = useState<Partial<Record<WorkflowAction, string>>>({});
+  const [reasons, setReasons] = useState<Partial<Record<string, string>>>({});
   const [openedEdit, setOpenedEdit] = useState(false);
   const [openedAssign, setOpenedAssign] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -92,7 +96,7 @@ export function IncidentWorkflow({
     action === 'archive' ||
     action === 'false_positive' ||
     (action === 'investigating' && incident.status !== 'triage');
-  const reason = (action && reasons[action]) || '';
+  const reason = (action && reasons[reasonDraftKey(action, incident.status)]) || '';
   if (action === 'edit' && !openedEdit) setOpenedEdit(true);
   if (action === 'assign' && !openedAssign) setOpenedAssign(true);
 
@@ -135,7 +139,11 @@ export function IncidentWorkflow({
       if (kind !== 'claim') {
         dialog.current?.close();
         onAction(null);
-        setReasons((drafts) => ({ ...drafts, [kind]: '' }));
+        if (kind !== 'assign' && kind !== 'edit')
+          setReasons((drafts) => ({
+            ...drafts,
+            [reasonDraftKey(kind, incident.status)]: '',
+          }));
       }
       setSuccess(message);
       afterSave();
@@ -381,9 +389,14 @@ export function IncidentWorkflow({
                 maxLength={2000}
                 rows={3}
                 value={reason}
-                onChange={(event) =>
-                  setReasons((drafts) => ({ ...drafts, [action]: event.target.value }))
-                }
+                disabled={disabled}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setReasons((drafts) => ({
+                    ...drafts,
+                    [reasonDraftKey(action, incident.status)]: value,
+                  }));
+                }}
               />
             </label>
             <button
