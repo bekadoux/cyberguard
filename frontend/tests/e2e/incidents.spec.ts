@@ -98,6 +98,21 @@ test('gates administration by role and keeps the expanded mobile navigation reac
   await expect(page.getByRole('heading', { name: 'Manage users' })).toBeHidden();
   await page.getByRole('link', { name: 'Users & Access' }).click();
   await expect(page.getByRole('heading', { name: 'Manage users' })).toBeVisible();
+
+  const notifications = page.getByRole('link', { name: 'Notifications', exact: true });
+  for (const width of [481, 500]) {
+    await page.setViewportSize({ width, height: 568 });
+    expect(
+      await notifications.evaluate((link) => {
+        const contents = document.createRange();
+        contents.selectNodeContents(link);
+        const bounds = link.getBoundingClientRect();
+        return Array.from(contents.getClientRects()).every(
+          (rect) => rect.left >= bounds.left && rect.right <= bounds.right,
+        );
+      }),
+    ).toBe(true);
+  }
 });
 
 test('adds a full and a partial demo batch and stays exhausted after reload', async ({

@@ -254,7 +254,7 @@
     margin-bottom: 22px;
   }
 }
-@media (max-width: 480px) {
+@media (max-width: 600px) {
   .workspace-nav a {
     flex-direction: column;
     gap: 4px;
@@ -263,6 +263,8 @@
     font-size: 11px;
     line-height: 1.2;
   }
+}
+@media (max-width: 480px) {
   .workspace-header {
     gap: 8px;
   }
