@@ -5,12 +5,13 @@
 #     "pyarrow==21.0.0",
 # ]
 # ///
-"""Prepare the pinned VCDB snapshot and regenerate its exploratory charts."""
+"""Prepare the pinned VCDB snapshot, disclosure cohort, and exploratory charts."""
 
 import argparse
 import hashlib
 import io
 import json
+import sys
 import urllib.request
 import zipfile
 from collections import Counter, defaultdict
@@ -35,6 +36,7 @@ ARCHIVE_NAME = f'vcdb-{REVISION[:8]}.json.zip'
 DATA_DIR = Path(__file__).resolve().parents[1] / 'data'
 INCIDENTS_FILE = 'incidents.parquet'
 OUTCOMES_FILE = 'outcomes.parquet'
+DISCLOSURE_LABELS = ('Yes', 'Potentially')
 DURATIONS = ('compromise', 'discovery', 'containment', 'exfiltration')
 EXPLICIT_UNKNOWN = frozenset({'unknown', 'na', 'n/a'})
 
@@ -277,6 +279,87 @@ def prepare(data_dir: Path) -> None:
     print(f'Prepared {len(clean):,} of {len(records):,} VCDB objects in {prepared}')
 
 
+def read_prepared_tables(data_dir: Path) -> tuple[pa.Table, pa.Table]:
+    """Read the prepared incident and outcome tables."""
+    prepared = data_dir / 'prepared'
+    incidents_path, outcomes_path = prepared / INCIDENTS_FILE, prepared / OUTCOMES_FILE
+    if not incidents_path.is_file() or not outcomes_path.is_file():
+        raise FileNotFoundError('Prepared tables are missing. Run `prepare` first.')
+    return pq.read_table(incidents_path), pq.read_table(outcomes_path)
+
+
+def build_disclosure_cohort(
+    incidents: pa.Table, outcomes: pa.Table
+) -> tuple[pa.Table, dict[str, object]]:
+    """Align incidents and outcomes by unique ID and select explicit disclosure labels."""
+    incidents = incidents.select(['incident_id', 'incident_year', 'campaign_id'])
+    outcomes = outcomes.select(['incident_id', 'disclosure_status'])
+    for filename, table in ((INCIDENTS_FILE, incidents), (OUTCOMES_FILE, outcomes)):
+        ids = table['incident_id']
+        if ids.null_count or len(ids.unique()) != table.num_rows:
+            raise ValueError(f'{filename} must have unique, non-null incident IDs.')
+
+    incidents = incidents.sort_by('incident_id')
+    outcomes = outcomes.sort_by('incident_id')
+    if not incidents['incident_id'].equals(outcomes['incident_id']):
+        raise ValueError('Prepared incident IDs do not match. Run `prepare` again.')
+
+    statuses = outcomes['disclosure_status']
+    labels: list[str | None] = statuses.to_pylist()
+    counts = Counter(labels)
+    eligible = pa.array([label in DISCLOSURE_LABELS for label in labels], type=pa.bool_())
+    cohort = incidents.add_column(1, 'disclosure_status', statuses).filter(eligible)
+    by_year: defaultdict[int, Counter[str]] = defaultdict(Counter)
+    for year, label in zip(
+        cohort['incident_year'].to_pylist(),
+        cohort['disclosure_status'].to_pylist(),
+        strict=True,
+    ):
+        by_year[year][label] += 1
+
+    unexpected = {
+        label: count
+        for label, count in counts.items()
+        if label is not None and label not in {'No', 'Unknown', *DISCLOSURE_LABELS}
+    }
+    if unexpected:
+        print(
+            f'Warning: excluded unexpected disclosure labels: {unexpected}',
+            file=sys.stderr,
+        )
+
+    report = {
+        'source_revision': REVISION,
+        'prepared_incidents': incidents.num_rows,
+        'included_incidents': cohort.num_rows,
+        'included_by_label': {label: counts[label] for label in DISCLOSURE_LABELS},
+        'excluded_by_label': {
+            'No': counts['No'],
+            'Unknown': counts['Unknown'],
+            'missing': counts[None],
+        },
+        'unexpected_labels': unexpected,
+        'included_by_year': {
+            year: {label: year_counts[label] for label in DISCLOSURE_LABELS}
+            for year, year_counts in sorted(by_year.items())
+        },
+    }
+    return cohort, report
+
+
+def disclosure_cohort(data_dir: Path) -> None:
+    """Write a training label manifest and its selection report."""
+    cohort, report = build_disclosure_cohort(*read_prepared_tables(data_dir))
+    prepared = data_dir / 'prepared'
+    with (
+        staged_output(prepared / 'disclosure-cohort-report.json') as staged_report,
+        staged_output(prepared / 'disclosure-cohort.parquet') as staged_cohort,
+    ):
+        pq.write_table(cohort, staged_cohort, compression='zstd')
+        staged_report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+    print(f'Wrote {cohort.num_rows:,} VCDB disclosure cohort rows to {prepared}')
+
+
 def plot_incident_years(incidents: pa.Table) -> Figure:
     """Chart the count of prepared incidents over the source's year range."""
     counts = Counter(incidents.column('incident_year').to_pylist())
@@ -334,12 +417,7 @@ def plot_field_coverage(incidents: pa.Table, outcomes: pa.Table) -> Figure:
 
 def plot(data_dir: Path) -> None:
     """Regenerate both PNGs from the prepared files without downloading anything."""
-    prepared = data_dir / 'prepared'
-    incidents_path, outcomes_path = prepared / INCIDENTS_FILE, prepared / OUTCOMES_FILE
-    if not incidents_path.is_file() or not outcomes_path.is_file():
-        raise FileNotFoundError('Prepared tables are missing. Run `prepare` first.')
-    incidents = pq.read_table(incidents_path)
-    outcomes = pq.read_table(outcomes_path)
+    incidents, outcomes = read_prepared_tables(data_dir)
     if not incidents.column('incident_id').equals(outcomes.column('incident_id')):
         raise ValueError('Prepared incident IDs do not match. Run `prepare` again.')
     plots = data_dir / 'plots'
@@ -356,14 +434,12 @@ def plot(data_dir: Path) -> None:
 def main() -> None:
     """Run the selected preparation command."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('prepare', 'plot'))
+    commands = {'prepare': prepare, 'plot': plot, 'disclosure-cohort': disclosure_cohort}
+    parser.add_argument('command', choices=commands)
     parser.add_argument('--data-dir', type=Path, default=DATA_DIR)
     args = parser.parse_args()
     try:
-        if args.command == 'prepare':
-            prepare(args.data_dir)
-        else:
-            plot(args.data_dir)
+        commands[args.command](args.data_dir)
     except (OSError, ValueError, zipfile.BadZipFile) as exc:
         parser.exit(1, f'{parser.prog}: {exc}\n')
 

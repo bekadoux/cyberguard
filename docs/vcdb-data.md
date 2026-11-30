@@ -2,9 +2,8 @@
 
 The VERIS Community Database (VCDB) provides historical cybersecurity incident
 records for Assignment No. 2. The preparation pipeline produces **11,032
-incidents**, a data quality report, and two exploratory charts. The handoff is
-independent of the model: the modelling team chooses the prediction target, input
-fields, and evaluation split.
+incidents**, a data quality report, and two exploratory charts. A separate
+disclosure cohort selects incidents labelled `Yes` or `Potentially` for modelling.
 
 ## Source and reproducibility
 
@@ -19,6 +18,7 @@ From the repository root, run with [uv](https://docs.astral.sh/uv/) and Python 3
 ```bash
 uv run --locked scripts/prepare-vcdb.py prepare
 uv run --locked scripts/prepare-vcdb.py plot
+uv run --locked scripts/prepare-vcdb.py disclosure-cohort
 ```
 
 `prepare` downloads the archive if needed, verifies SHA-256 before reading it, and
@@ -26,16 +26,17 @@ reuses the verified file on subsequent runs. If verification fails, move the
 invalid archive aside and rerun `prepare`. The [script lockfile][lockfile] pins the
 Python dependencies.
 
-`plot` reads only the prepared Parquet files. Once uv has cached the dependencies,
-it can regenerate the charts offline:
+`plot` and `disclosure-cohort` read only the prepared Parquet files. Once uv has
+cached the dependencies, both commands can run offline:
 
 ```bash
 uv run --offline --locked scripts/prepare-vcdb.py plot
+uv run --offline --locked scripts/prepare-vcdb.py disclosure-cohort
 ```
 
-Both commands default to the repository's `data/` directory. Use `--data-dir PATH`
-to put the outputs in another local directory. The repository ignores `/data/`,
-including the original archive, prepared tables, report, and plots.
+All commands default to the repository's `data/` directory. Use `--data-dir PATH`
+to use another local directory. The repository ignores `/data/`, including the
+original archive, prepared tables, reports, and plots.
 
 ## Cleaning rules
 
@@ -67,6 +68,8 @@ recorded currencies.
 | `data/prepared/incidents.parquet` | Incident context, calendar fields, and grouping metadata. |
 | `data/prepared/outcomes.parquet` | Recorded findings, impact, and duration fields. Join to the incident table on `incident_id`. |
 | `data/prepared/quality-report.json` | Source revision and checksum, cleaning counts, excluded IDs, and field coverage. |
+| `data/prepared/disclosure-cohort.parquet` | One row per eligible incident, sorted by `incident_id`, with the disclosure label, incident year, and campaign ID. |
+| `data/prepared/disclosure-cohort-report.json` | Pinned source revision, included and excluded label counts, and included counts by year and label. |
 | `data/plots/incidents-by-year.png` | Case counts by recorded incident year. |
 | `data/plots/field-coverage.png` | Recorded, explicitly unknown or not applicable, and missing values for five selected fields. |
 
@@ -115,14 +118,31 @@ valid label for a particular task. For example, recorded disclosure includes
 
 ## Modelling handoff
 
-Join on `incident_id` to construct a task-specific cohort, then report how many
-incidents are eligible after checking the chosen outcome. Before training, define
-when the application will make a prediction and verify which fields are available
-at that point. VCDB case coding is retrospective, so even context fields such as
-asset or action categories may have been recorded after investigation. Free-text
-summaries and references are available in the raw archive for audit; they can
-directly reveal the outcome. For a time-based evaluation, use the incident year
-and keep cases with the same known campaign together.
+`disclosure-cohort` requires both prepared tables to contain the same incident IDs
+with one row per ID in each, then keeps only the exact `Yes` and `Potentially`
+values of `disclosure_status`.
+
+| Disclosure status | Incidents | Cohort decision |
+| --- | ---: | --- |
+| `Yes` | 7,922 | Include |
+| `Potentially` | 2,091 | Include |
+| `No` | 85 | Exclude |
+| `Unknown` | 224 | Exclude |
+| Missing | 710 | Exclude |
+| **Total included** | **10,013** | |
+
+Unexpected labels are excluded, reported separately, and flagged with a warning.
+Exclusions only affect the disclosure cohort. The full prepared tables and charts
+still cover all 11,032 cleaned incidents. `No` describes the disclosure outcome;
+it is not a label for an irrelevant or false-positive report.
+
+The cohort supplies labels and split metadata (`incident_year` and `campaign_id`),
+not model inputs. For a time-based evaluation, keep cases with the same known
+campaign together. Train on inputs that were available at the intended prediction
+time. VCDB case coding is retrospective, so even context such as asset or action
+categories may have been recorded after investigation. Raw summaries and references
+can directly reveal the outcome; they are available for audit, not as a substitute
+for original intake text.
 
 [archive]: https://github.com/vz-risk/VCDB/blob/9fab77d0493d542b4544bc2526341389d9e19f74/data/joined/vcdb.json.zip
 [schema]: https://github.com/vz-risk/VCDB/blob/9fab77d0493d542b4544bc2526341389d9e19f74/vcdb-merged.json
