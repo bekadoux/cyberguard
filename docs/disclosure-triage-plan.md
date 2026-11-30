@@ -78,35 +78,19 @@ evaluation set supports that comparison.
    still be unrelated to data exposure, such as a credible service outage. Run
    the classifier only if the text suggests a plausible exposure. A report can
    qualify without asserting that data actually left the organization.
-4. **Score and prepare recommendations.** For eligible reports, run the selected
-   model and prepare playbook-based actions automatically. Urgent guidance from
-   clear intake evidence can be drafted even if scoring is unavailable. The
-   analyst does not have to confirm the threat before the draft is prepared.
+4. **Score and hand off to the prescriptive module.** For eligible reports, run
+   the selected model and pass the result to the prescriptive module. The
+   recommendations should be ready before the analyst confirms the threat.
 5. **Review and act.** The analyst establishes whether there is an actual
    threat, checks the recommendations against the facts, and authorizes any
    action. The normal workflow remains available while assessment is pending.
 
 ## 4. Prescriptive measures
 
-Prescriptions combine the model outcome with evidence stated in the report,
-such as whether access may still be open or whether sensitive data may be
-involved. Rank measures by **risk** (ongoing exposure and sensitivity) and
-**time to act** (immediate, prompt, or planned). Show the reason alongside each
-suggestion. Use the [data exposure playbook](playbooks.md#data_exposure) as the
-starting point for the rules.
-
-| Trigger | Suggested measure | Priority and rationale |
-| --- | --- | --- |
-| Exposure may still be ongoing, regardless of the model result | **Contain:** restrict access or revoke a public share, as appropriate. | **Immediate:** delay can allow further access or distribution. |
-| `Potentially`, or a plausible exposure with no usable score | **Verify:** preserve access and sharing logs; establish what was reachable, by whom, and when. | **Prompt:** evidence can expire, and it helps distinguish exposure from confirmed access. |
-| `Yes` with possible involvement of sensitive data | **Assess scope and escalate:** identify the data and recipients and request privacy or security review. | **Prompt:** the potential impact and time-sensitive obligations warrant specialist review. |
-| The report indicates unsafe sharing defaults | **Prevent recurrence:** consider disabling public sharing by default or requiring approval for external sharing. | **Planned:** address the likely cause without delaying immediate containment. |
-
-For example, “I shared a customer folder using a public link and it is still
-open, but I don’t know who viewed it” may produce **Possible disclosure —
-investigate**, with **restrict access** shown first and **preserve and review
-access logs** second. The analyst can use those suggestions to mitigate promptly
-while the question of actual disclosure remains open.
+**Placeholder — to be completed by the team member responsible for the
+prescriptive module.** This section will define at least three types of
+preventive measures, the rules that connect them to predictions, and the
+rationale for recommending them using at least two decision factors.
 
 ## 5. API, database, and frontend
 
@@ -114,15 +98,14 @@ Reuse the existing [AI assessment workflow](ai-backend.md): the Python worker
 reads the immutable snapshot and saves an advisory result in the incidents
 PostgreSQL database. Extend the stored assessment and
 [`GET /ai/incidents/{id}/assessment`](../api/ai-assessment.openapi.yaml) with a
-versioned disclosure section. Store the screening disposition, model label and
-score when available, model and rule versions, and recommended actions with
-their priority and rationale. Make the section optional so existing assessments
-remain readable.
+versioned disclosure section. Store the screening disposition, model version,
+label and score when available, and the prescriptive output once its format is
+defined. Make the section optional so existing assessments remain readable.
 
 The [staff AI Assessment view](frontend.md#incident-and-assessment-views) will
 show **Likely disclosure — verify**, **Possible disclosure — investigate**, or
-**Not scored** with a reason. It will display prioritized recommendations beside
-the assessment. Existing staff authorization and manual refresh apply. Advice
+**Not scored** with a reason. It will display recommendations beside the
+assessment. Existing staff authorization and manual refresh apply. Advice
 is stored separately from the analyst’s findings and has no automatic effect
 on incident status, severity, or external actions.
 
@@ -147,7 +130,7 @@ flowchart TD
     C -->|Yes| D{Is disclosure plausible?}
     D -->|No or unclear| H
     D -->|Yes| E[Score likely vs. possible disclosure]
-    E --> F[Draft and store prioritized measures]
+    E --> F[Prepare and store recommendations]
     F --> H
     H --> I{Analyst's threat assessment}
     I -->|Analyst determines there is no threat| J[Record false-positive reason]
@@ -161,8 +144,7 @@ For the assignment demonstration, show the two data visualizations, the
 two-model comparison and selection rationale, and the BPMN diagram. Submit a
 report that should be screened out, a report that warrants attention but is
 outside disclosure scope, and eligible examples covering both prediction
-branches. Show that the worker drafts measures before analyst confirmation,
-that an ongoing exposure gets containment guidance even on the `Potentially`
-branch, and that reopening the incident view retrieves the result from the API
-and database. The final report should document the algorithms, measured results,
-input limitations, and the rules used to rank recommendations.
+branches. Once the prescriptive module is ready, show that its recommendations
+are available before analyst confirmation and that reopening the incident view
+retrieves the saved result through the API. The final report should document
+the algorithms, measured results, input limitations, and recommendation logic.
