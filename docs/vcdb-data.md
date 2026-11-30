@@ -4,6 +4,8 @@ The VERIS Community Database (VCDB) provides historical cybersecurity incident
 records for Assignment No. 2. The preparation pipeline produces **11,032
 incidents**, a data quality report, and two exploratory charts. A separate
 disclosure cohort selects incidents labelled `Yes` or `Potentially` for modelling.
+See the [disclosure triage plan](disclosure-triage-plan.md) for the planned
+predictive models, recommendations, and CyberGuard integration.
 
 ## Source and reproducibility
 
