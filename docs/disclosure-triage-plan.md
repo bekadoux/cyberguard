@@ -87,10 +87,14 @@ evaluation set supports that comparison.
 
 ## 4. Prescriptive measures
 
-**Placeholder — to be completed by the team member responsible for the
-prescriptive module.** This section will define at least three types of
-preventive measures, the rules that connect them to predictions, and the
-rationale for recommending them using at least two decision factors.
+The [prescriptive measures](prescriptive-measures.md) document defines four
+types of measures (containment, investigation, notification and escalation,
+prevention), the rules that select them from the disclosure score, Kev's
+category, signals and potential impact, and the rationale based on four
+decision factors: risk, impact, time and cost. Stage 1 recommendations are
+ready right after the prediction, before the analyst confirms the threat;
+stage 2 adds follow-up measures once the analyst records the disclosure outcome.
+The rules choose the measures; the LLM only explains them to the analyst.
 
 ## 5. API, database, and frontend
 
