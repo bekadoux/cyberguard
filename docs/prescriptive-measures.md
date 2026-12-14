@@ -5,8 +5,7 @@ Author: Vitalina (domain expert) · Related: [Disclosure triage plan](disclosure
 This document completes section 4 of the [disclosure triage plan](disclosure-triage-plan.md).
 It defines which preventive measures CyberGuard recommends after the disclosure
 prediction, the rules that select them, and why. The rules are deterministic:
-the same inputs always give the same recommendations. The LLM only explains the
-selected measures for the specific incident; it does not choose them.
+the same inputs always give the same recommendations and explanations.
 
 ## Principles
 
@@ -191,20 +190,13 @@ M10, M11, M12, M13, M14, M15.
 
 These examples also serve as the expected results for the rule tests.
 
-## Role of the LLM
+## Explaining the selected measures
 
-After the rules select the measures, the LLM receives the report text, the
-model and Kev outputs, and the selected measures with their rationale. It
-writes a short explanation for the analyst:
-
-- why these measures fit this particular report;
-- what to check to find the root cause;
-- what would prevent a recurrence.
-
-It must not add, remove or reorder measures. The worker checks that the
-response mentions only the selected measure IDs; otherwise the explanation is
-dropped and only the rule-based list is shown. This follows the same principle
-as the playbooks: the steps come from the repository, not from the model.
+Each measure's `reason` records the rule that selected it. The worker builds
+`explanation` from the catalog's “Risk it reduces” column, one line per selected
+ID in rule order. This keeps advice consistent with the structured list even
+when the incident report or model output suggests additional actions.
+The LLM drafts the separate incident brief.
 
 ## Output format
 
@@ -225,7 +217,7 @@ A proposal for the versioned disclosure section of the assessment
     {"id": "M05", "type": "containment", "title": "Block the sender and the link domain", "cost": "low", "time": "minutes",
      "reason": "category phishing"}
   ],
-  "explanation": "LLM text, or null"
+  "explanation": "M01: Limits further use of potentially compromised credentials.\nM05: Helps protect other employees from the same message or link."
 }
 ```
 

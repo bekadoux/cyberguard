@@ -8,6 +8,7 @@ import httpx
 from pydantic import ValidationError
 
 from .config import Settings
+from .disclosure.pipeline import assess
 from .schemas import Assessment, Brief, IncidentContext, Triage
 
 CATEGORIES = {
@@ -217,11 +218,5 @@ async def run_assessment(ctx: IncidentContext, cfg: Settings,
         return fake_assessment(ctx)
     triage = await kev_triage(ctx, cfg, http)
     brief = await llm_brief(ctx, triage, cfg, http)
-    from .disclosure.pipeline import assess
-
     disclosure = await assess(ctx, triage, cfg, http)
-    from .schemas import ScoredDisclosure
-    if isinstance(disclosure, ScoredDisclosure):
-        from .disclosure.explanation import explain
-        disclosure.explanation = await explain(ctx, disclosure, cfg, http)
     return Assessment(triage=triage, brief=brief, disclosure=disclosure)

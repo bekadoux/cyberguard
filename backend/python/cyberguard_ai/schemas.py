@@ -45,14 +45,17 @@ class Brief(BaseModel):
 DisclosureText = Annotated[
     str, Field(min_length=1, pattern=r'^[^\x00]*[^\s\x00][^\x00]*$')
 ]
+MeasureType = Literal["containment", "investigation", "notification", "escalation"]
+MeasureCost = Literal["low", "medium", "high"]
+DisclosurePriority = Literal["P1", "P2", "P3", "P4"]
 
 
 class DisclosureMeasure(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str = Field(pattern=r"^M0[1-9]$")
-    type: Literal["containment", "investigation", "notification", "escalation"]
+    type: MeasureType
     title: DisclosureText = Field(max_length=500)
-    cost: Literal["low", "medium", "high"]
+    cost: MeasureCost
     time: DisclosureText = Field(max_length=100)
     reason: DisclosureText = Field(max_length=500)
 
@@ -78,9 +81,9 @@ class ScoredDisclosure(DisclosureBase):
     score: float = Field(ge=0, le=1)
     credentials_entered: bool
     risk_level: Literal["R1", "R2", "R3"]
-    priority: Literal["P1", "P2", "P3", "P4"]
+    priority: DisclosurePriority
     rules_version: Literal["1.0"] = "1.0"
-    cost_ceiling: Literal["low", "medium", "high"]
+    cost_ceiling: MeasureCost
     response_target: DisclosureText = Field(max_length=100)
     measures: list[DisclosureMeasure] = Field(min_length=1, max_length=9)
     explanation: str | None = Field(default=None, max_length=2000)
