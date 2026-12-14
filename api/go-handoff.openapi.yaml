@@ -405,7 +405,8 @@ paths:
       summary: Add up to ten unused synthetic demo incidents
       description: |
         Requires DEMO_INCIDENTS_ENABLED=true and a current admin. Randomly selects
-        up to ten previously unused bundled scenarios, or all remaining if fewer.
+        up to count previously unused bundled scenarios, or all remaining if fewer.
+        An empty object retains the default batch size of ten.
         Reports are distributed across the three active provisioned demo reporters.
         Scenario IDs, incidents, normal initial snapshots and AI jobs, and audit
         events commit atomically. Each scenario can be added only once per database.
@@ -413,7 +414,11 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: false}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                count: {type: integer, enum: [1, 10], default: 10}
       responses:
         '200':
           description: No unused scenarios remain
@@ -435,7 +440,7 @@ paths:
                 properties:
                   created: {type: integer, minimum: 1, maximum: 10}
                   remaining: {type: integer, minimum: 0}
-        '400': {description: Expected an empty object and no query parameters}
+        '400': {description: 'Invalid count, body or query parameters'}
         '401': {description: Session required or account authorization changed}
         '403': {description: Admin role required or rejected browser origin}
         '404': {description: Demo incident creation is disabled}

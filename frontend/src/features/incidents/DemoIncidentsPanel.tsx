@@ -27,10 +27,12 @@ export function DemoIncidentsPanel() {
     return () => controller.abort();
   }, [runProtected]);
 
-  async function addDemoIncidents() {
+  async function addDemoIncidents(single: boolean) {
     if (
       !window.confirm(
-        `Add up to ${batchSize} synthetic ${batchSize === 1 ? 'incident' : 'incidents'} and queue their AI assessments?`,
+        single
+          ? 'Add 1 synthetic incident and queue its AI assessment?'
+          : `Add up to ${batchSize} synthetic incidents and queue their AI assessments?`,
       )
     )
       return;
@@ -38,7 +40,9 @@ export function DemoIncidentsPanel() {
     setError('');
     setCreated(0);
     try {
-      const result = await runProtected(adminApi.addDemoIncidents);
+      const result = await runProtected(() =>
+        adminApi.addDemoIncidents(single ? 1 : undefined),
+      );
       setCreated(result.created);
       setRemaining(result.remaining);
     } catch (e) {
@@ -72,14 +76,26 @@ export function DemoIncidentsPanel() {
       {batchSize > 0 && (
         <>
           <p>Add unused synthetic reports from employee_a, employee_b, and analyst.</p>
-          <button
-            type="button"
-            className="button button-primary"
-            disabled={busy || pending}
-            onClick={() => void addDemoIncidents()}
-          >
-            Add {batchSize} demo {batchSize === 1 ? 'incident' : 'incidents'}
-          </button>
+          <div className="workflow-actions">
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={busy || pending}
+              onClick={() => void addDemoIncidents(true)}
+            >
+              Add 1 incident
+            </button>
+            {batchSize > 1 && (
+              <button
+                type="button"
+                className="button button-primary"
+                disabled={busy || pending}
+                onClick={() => void addDemoIncidents(false)}
+              >
+                Add {batchSize} demo incidents
+              </button>
+            )}
+          </div>
         </>
       )}
     </section>

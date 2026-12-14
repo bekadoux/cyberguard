@@ -115,23 +115,28 @@ test('gates administration by role and keeps the expanded mobile navigation reac
   }
 });
 
-test('adds a full and a partial demo batch and stays exhausted after reload', async ({
+test('adds one incident, a full and a partial demo batch and stays exhausted after reload', async ({
   page,
 }) => {
   await identity(page, { ...analyst, role: 'admin' });
   let posts = 0;
-  let remaining = 15;
+  let remaining = 16;
   await page.route('**/api/admin/demo-incidents', (route) => {
     if (route.request().method() === 'GET')
       return route.fulfill({ json: { enabled: true, remaining } });
     expect(route.request().method()).toBe('POST');
-    expect(route.request().postDataJSON()).toEqual({});
+    expect(route.request().postDataJSON()).toEqual(posts === 0 ? { count: 1 } : {});
     ++posts;
-    const created = Math.min(10, remaining);
+    const created = Math.min(posts === 1 ? 1 : 10, remaining);
     remaining -= created;
     return route.fulfill({ status: 201, json: { created, remaining } });
   });
   await page.goto('/admin');
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Add 1 incident' }).click();
+  await expect(page.getByRole('status')).toHaveText(
+    '1 demo incident added and queued for AI assessment.',
+  );
   for (const count of [10, 5]) {
     page.once('dialog', async (dialog) => {
       expect(dialog.message()).toContain(`Add up to ${count} synthetic incidents`);
@@ -149,7 +154,7 @@ test('adds a full and a partial demo batch and stays exhausted after reload', as
   await expect(page.getByRole('button', { name: /Add \d+ demo incident/ })).toHaveCount(
     0,
   );
-  expect(posts).toBe(2);
+  expect(posts).toBe(3);
 });
 
 test('creates employees and confirms the owner’s own password change', async ({

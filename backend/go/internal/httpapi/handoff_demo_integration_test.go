@@ -84,6 +84,9 @@ func TestDemoIncidentsPostgres(t *testing.T) {
 	requestAccount(t, disabled, "POST", path, struct{}{}, admin, 404)
 	requestAccount(t, router, "POST", path, map[string]any{"reporter_id": "arbitrary"}, admin, 400)
 	requestAccount(t, router, "POST", path, nil, admin, 400)
+	for _, invalid := range []any{nil, 0, 2, 11, "1"} {
+		requestAccount(t, router, "POST", path, map[string]any{"count": invalid}, admin, 400)
+	}
 
 	req := httptest.NewRequest("POST", "http://localhost"+path, strings.NewReader("{}"))
 	req.Header.Set("Content-Type", "application/json")
@@ -342,7 +345,12 @@ func TestDemoIncidentsUpgradePostgres(t *testing.T) {
 	if status["remaining"] != remaining {
 		t.Fatalf("unexpected availability after upgrade: %v", status)
 	}
-	added := incidentJSON(t, requestAccount(t, router, "POST", demoIncidentPath, struct{}{}, cookie, 201))
+	single := incidentJSON(t, requestAccount(t, router, "POST", demoIncidentPath, map[string]int{"count": 1}, cookie, 201))
+	remaining--
+	if single["created"] != float64(1) || single["remaining"] != remaining {
+		t.Fatalf("unexpected single incident result: %v", single)
+	}
+	added := incidentJSON(t, requestAccount(t, router, "POST", demoIncidentPath, map[string]int{"count": 10}, cookie, 201))
 	if added["created"] != remaining || added["remaining"] != float64(0) {
 		t.Fatalf("upgrade did not add only unused scenarios: %v", added)
 	}
