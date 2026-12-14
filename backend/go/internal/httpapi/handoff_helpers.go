@@ -40,6 +40,8 @@ func (a *HandoffAPI) mountIncidentRoutes(r chi.Router) {
 	r.Get("/{id}/timeline", a.listReporterTimeline)
 	r.Get("/{id}/ai-feedback/{job_id}", a.getAIFeedback)
 	r.Post("/{id}/ai-feedback", a.reviewAIFeedback)
+	r.Get("/{id}/disclosure/{job_id}", a.disclosureHistory)
+	r.Post("/{id}/disclosure/{job_id}", a.recordDisclosure)
 }
 
 func (a *HandoffAPI) mountAuxiliaryRoutes(router chi.Router) {

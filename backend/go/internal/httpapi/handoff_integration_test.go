@@ -145,7 +145,31 @@ func TestHandoffWorkflowDatabasePermissions(t *testing.T) {
 		t.Fatalf("feedback category=%q reviews=%d err=%v", category, reviews, err)
 	}
 	request("PATCH", base+"/fields", `{"category":"phishing","severity":"high"}`, analyst, 200)
+	disclosure := base + "/disclosure/" + job.String()
+	decision := `{"expected_revision":0,"outcome":"confirmed","personal_data_involved":"yes","weakness_found":true}`
+	request("GET", disclosure, "", emp1, 403)
+	request("POST", disclosure, decision, emp1, 403)
+	request("GET", "/incidents/"+otherID+"/disclosure/"+job.String(), "", admin, 404)
+	request("POST", disclosure, decision, analyst, 409)
 	request("POST", base+"/transition", `{"status":"investigating"}`, analyst, 200)
+	request("POST", disclosure, `{}`, analyst, 400)
+	request("POST", disclosure, decision, analyst, 409) // legacy assessment
+	if _, err := reports.Migrator.Exec(ctx, `UPDATE assessment_results SET assessment=assessment ||
+	    '{"disclosure":{"schema_version":"1.0","label":"likely","priority":"P1","credentials_entered":true}}'::jsonb
+	    WHERE job_id=$1`, job); err != nil {
+		t.Fatal(err)
+	}
+	request("POST", disclosure, decision, analyst, 201)
+	request("POST", disclosure, decision, admin, 409)
+	request("POST", disclosure, `{"expected_revision":1,"outcome":"not_confirmed","personal_data_involved":"no","weakness_found":false}`, admin, 201)
+	saved := authRequest(router, "GET", disclosure, "", analyst)
+	if saved.Code != 200 || !strings.Contains(saved.Body.String(), `"measure_ids":["M10","M11","M12","M13","M14","M15"]`) ||
+		!strings.Contains(saved.Body.String(), `"measure_ids":["M13"]`) {
+		t.Fatalf("missing disclosure revisions: %s", saved.Body.String())
+	}
+	if _, err := reports.Runtime.Exec(ctx, "DELETE FROM disclosure_decisions"); !isPGCode(err, "42501") {
+		t.Fatalf("runtime can delete decisions: %v", err)
+	}
 	request("POST", base+"/comments", `{"text":"Internal evidence","visibility":"internal"}`, analyst, 201)
 	request("GET", base+"/comments", "", emp1, 200)
 	employeeComments := authRequest(router, "GET", base+"/comments", "", emp1)

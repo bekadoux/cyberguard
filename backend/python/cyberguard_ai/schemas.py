@@ -39,11 +39,51 @@ class Brief(BaseModel):
     suggested_steps: list[str] = Field(max_length=5)
 
 
+class DisclosureMeasure(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(pattern=r"^M0[1-9]$")
+    type: Literal["containment", "investigation", "notification", "escalation"]
+    title: str = Field(min_length=1, max_length=500)
+    cost: Literal["low", "medium", "high"]
+    time: str = Field(min_length=1, max_length=100)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class DisclosureBase(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    schema_version: Literal["1.0"] = "1.0"
+    stage: Literal[1] = 1
+
+
+class SkippedDisclosure(DisclosureBase):
+    label: Literal["not_scored"]
+    reason: Literal["attention", "outside_scope", "insufficient_information", "model_unavailable"]
+    risk_level: Literal["R0"] = "R0"
+    measures: list[DisclosureMeasure] = Field(default_factory=list, max_length=0)
+
+
+class ScoredDisclosure(DisclosureBase):
+    label: Literal["likely", "possible"]
+    model_version: str = Field(min_length=1, max_length=100)
+    score: float = Field(ge=0, le=1)
+    credentials_entered: bool
+    risk_level: Literal["R1", "R2", "R3"]
+    priority: Literal["P1", "P2", "P3", "P4"]
+    rules_version: Literal["1.0"] = "1.0"
+    cost_ceiling: Literal["low", "medium", "high"]
+    response_target: str = Field(min_length=1, max_length=100)
+    measures: list[DisclosureMeasure] = Field(min_length=1, max_length=9)
+    explanation: str | None = Field(default=None, max_length=2000)
+
+
 class Assessment(BaseModel):
     schema_version: Literal["1.0"] = "1.0"
     is_fake: bool = False
     triage: Triage
     brief: Brief
+    disclosure: ScoredDisclosure | SkippedDisclosure | None = Field(
+        default=None, discriminator="label", exclude_if=lambda value: value is None
+    )
     disclaimer: str = "AI-generated draft for analyst review; not verified evidence or an automated response decision."
 
 
