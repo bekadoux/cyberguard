@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -292,34 +291,44 @@ func TestDemoIncidentsUpgradePostgres(t *testing.T) {
 	if _, err := reports.Runtime.Exec(ctx, `INSERT INTO demo_incident_batch (created_by) VALUES ($1)`, admin.ID); err != nil {
 		t.Fatal(err)
 	}
-	catalog := demoseed.AvailableScenarios(nil)
 	queries := db.New(reports.Runtime)
-	create := func(scenario demoseed.Scenario) pgtype.UUID {
+	create := func(title string) pgtype.UUID {
 		t.Helper()
 		incident, err := queries.CreateIncident(ctx, db.CreateIncidentParams{
-			ReporterID: reporter.ID, Title: scenario.Title, Description: scenario.Description,
-			AffectedSystem: pgtype.Text{String: scenario.System, Valid: true},
+			ReporterID: reporter.ID, Title: title, Description: "Legacy report",
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return incident.ID
 	}
-	// Simulate a legacy batch with an archived report and non-English titles.
-	oldScenarios := append(slices.Clone(catalog[:7]), catalog[12:15]...)
+	// Pin the 00008 titles independently of the current catalog. Include a
+	// retired scenario, an archived report and non-English titles.
+	oldScenarios := map[string]string{
+		"password-verification":       "[Demo] Unexpected password verification email",
+		"email-link-login":            "[Demo] Entered login after following an email link",
+		"renamed-files-ransom":        "[Demo] Files renamed and ransom note appeared",
+		"mailbox-sent-messages":       "[Demo] Messages sent from my mailbox",
+		"wrong-spreadsheet-recipient": "[Demo] Spreadsheet went to the wrong recipient",
+		"laptop-on-train":             "[Demo] Laptop left on the train",
+		"slow-laptop":                 "[Demo] Laptop running unusually slowly",
+		"sk-courier-sms":              "[Demo] Nezvyčajná SMS od kuriéra",
+		"sk-lost-phone":               "[Demo] Stratený služobný telefón",
+		"sk-unrecognized-login":       "[Demo] Neznáme prihlásenie do účtu",
+	}
 	oldIDs := map[string]pgtype.UUID{}
-	for _, scenario := range oldScenarios {
-		id := create(scenario)
+	for scenario, title := range oldScenarios {
+		id := create(title)
 		if _, err := reports.Runtime.Exec(ctx, `INSERT INTO incident_actions (incident_id, actor_id, action) VALUES ($1, $2, 'demo_seeded')`, id, admin.ID); err != nil {
 			t.Fatal(err)
 		}
-		oldIDs[scenario.ID] = id
+		oldIDs[scenario] = id
 	}
-	if _, err := reports.Runtime.Exec(ctx, `UPDATE incidents SET archived_at=now(), archive_reason='Demo finished' WHERE id=$1`, oldIDs[catalog[0].ID]); err != nil {
+	if _, err := reports.Runtime.Exec(ctx, `UPDATE incidents SET archived_at=now(), archive_reason='Demo finished' WHERE id=$1`, oldIDs["password-verification"]); err != nil {
 		t.Fatal(err)
 	}
 	// An ordinary report with a matching title must not claim a demo scenario.
-	ordinary := create(catalog[7])
+	ordinary := create("[Demo] Unapproved remote support software")
 
 	migrationDB := stdlib.OpenDB(*reports.Migrator.Config().ConnConfig)
 	defer migrationDB.Close()
@@ -329,6 +338,10 @@ func TestDemoIncidentsUpgradePostgres(t *testing.T) {
 	}
 	if _, err := provider.UpTo(ctx, 9); err != nil {
 		t.Fatal(err)
+	}
+	var adopted bool
+	if err := reports.Runtime.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM demo_incident_scenarios WHERE incident_id=$1)`, ordinary).Scan(&adopted); err != nil || adopted {
+		t.Fatalf("migration adopted an ordinary report: %v, %v", adopted, err)
 	}
 	for scenario, want := range oldIDs {
 		var got pgtype.UUID
@@ -346,7 +359,13 @@ func TestDemoIncidentsUpgradePostgres(t *testing.T) {
 	session := requestAccount(t, router, "POST", "/auth/login", map[string]string{"username": "admin", "password": password}, nil, 200)
 	cookie := sessionCookie(t, session, a.sessions.Cookie.Name)
 	status := incidentJSON(t, requestAccount(t, router, "GET", demoIncidentPath, nil, cookie, 200))
-	remaining := float64(len(catalog) - len(oldScenarios))
+	var unused int
+	for _, scenario := range demoseed.AvailableScenarios(nil) {
+		if _, used := oldIDs[scenario.ID]; !used {
+			unused++
+		}
+	}
+	remaining := float64(unused)
 	if status["remaining"] != remaining {
 		t.Fatalf("unexpected availability after upgrade: %v", status)
 	}
@@ -360,11 +379,11 @@ func TestDemoIncidentsUpgradePostgres(t *testing.T) {
 		t.Fatalf("upgrade did not add only unused scenarios: %v", added)
 	}
 	var newID pgtype.UUID
-	if err := reports.Runtime.QueryRow(ctx, `SELECT incident_id FROM demo_incident_scenarios WHERE scenario_id=$1`, catalog[7].ID).Scan(&newID); err != nil || newID == ordinary {
+	if err := reports.Runtime.QueryRow(ctx, `SELECT incident_id FROM demo_incident_scenarios WHERE scenario_id='unapproved-remote-support'`).Scan(&newID); err != nil || newID == ordinary {
 		t.Fatalf("ordinary report used as demo scenario: %v, %v", newID, err)
 	}
 	var all int
-	if err := reports.Runtime.QueryRow(ctx, `SELECT count(*) FROM incidents`).Scan(&all); err != nil || all != len(catalog)+1 {
+	if err := reports.Runtime.QueryRow(ctx, `SELECT count(*) FROM incidents`).Scan(&all); err != nil || all != len(oldIDs)+unused+1 {
 		t.Fatalf("unexpected incidents after upgrade: %d, %v", all, err)
 	}
 }
