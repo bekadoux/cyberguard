@@ -70,8 +70,8 @@ raw URLs, or credentials. HTTP DTOs do not serialize persistence models.
 
 `DEMO_INCIDENTS_ENABLED` defaults to `false`. `GET /admin/demo-incidents`
 returns the number of unused bundled scenarios to admins. When enabled,
-`POST /admin/demo-incidents` accepts only `{}` and creates up to ten of them
-per request. The server verifies the three provisioned demo reporters by
+`POST /admin/demo-incidents` accepts `{"count":1}` for a single scenario or
+`{}` / `{"count":10}` for up to ten. The server verifies the three provisioned demo reporters by
 account ID and current role/status. It rechecks and holds admin authority
 through the incident commit without writing to the identity database.
 Scenario selection is serialized in the incident database, which enforces

@@ -6,8 +6,9 @@ confirms the threat. In this cybersecurity adaptation of predictive maintenance,
 the undesirable condition is data disclosure. The preventive goal is to stop
 further exposure, limit its impact, and reduce the chance of recurrence.
 
-The VCDB preparation and label cohort already exist. Model training, the
-recommendation rules, application integration, and the BPMN update are planned.
+The VCDB preparation, label cohort, storage contract and stage 2 decision API
+exist. Model training, stage 1 scoring and rule execution, and the staff
+disclosure UI still need integration.
 
 ## 1. Data preparation
 
@@ -98,13 +99,48 @@ The rules choose the measures; the LLM only explains them to the analyst.
 
 ## 5. API, database, and frontend
 
-Reuse the existing [AI assessment workflow](ai-backend.md): the Python worker
-reads the immutable snapshot and saves an advisory result in the incidents
-PostgreSQL database. Extend the stored assessment and
-[`GET /ai/incidents/{id}/assessment`](../api/ai-assessment.openapi.yaml) with a
-versioned disclosure section. Store the screening disposition, model version,
-label and score when available, and the prescriptive output once its format is
-defined. Make the section optional so existing assessments remain readable.
+### Worker → stored assessment (stage 1)
+
+The [worker](ai-backend.md) reads the immutable snapshot. Populate the optional
+`Assessment.disclosure` in [schemas.py](../backend/python/cyberguard_ai/schemas.py)
+before returning the assessment. The existing worker stores it in JSONB and
+[`GET /ai/incidents/{id}/assessment`](../api/ai-assessment.openapi.yaml) returns
+it under `result.assessment.disclosure`. Use the OpenAPI `Disclosure` schema:
+
+- Omit the field for disabled or legacy assessments. For a screening skip,
+  construct `SkippedDisclosure(label="not_scored", reason="outside_scope")`.
+  Other reasons are `attention`, `insufficient_information`, `model_unavailable`.
+- For an eligible report, construct `ScoredDisclosure` with `model_version`,
+  probability of `Yes` as `score`, `label` (`likely` or `possible`), and the
+  stage 1 fields from [the rules](prescriptive-measures.md). Include the
+  resolved boolean `credentials_entered` used for measure selection. Go does
+  not threshold Kev probabilities or infer this signal from the narrative.
+  Supply ordered measures M01–M09; explanation may be null.
+
+### Analyst → Go (stage 2)
+
+After applying incident migration `00011`, use the assessment's `job.id` at
+[`/api/incidents/{id}/disclosure/{job_id}`](../api/go-handoff.openapi.yaml).
+Staff GET returns `{"decisions":[]}` initially, then newest revision first.
+The assigned analyst or an admin POSTs during `investigating` on a scored,
+completed non-fixture assessment:
+
+```json
+{"expected_revision":0,"outcome":"confirmed","personal_data_involved":"yes","weakness_found":true}
+```
+
+For the first worked example in the rules, the 201 response is:
+
+```json
+{"revision":1,"recommendations":{"stage":2,"rules_version":"1.0","measure_ids":["M10","M11","M12","M13","M14","M15"]}}
+```
+
+Use the latest revision for a correction. On a stale revision (409), read
+the latest decision before submitting again. Go stores each decision and its
+ordered catalog IDs together, using the incident's confirmed category. For
+`not_confirmed`, `weakness_found` gates additional prevention. Unknown personal
+data prompts review of M10 for `unclear` or `confirmed`; M11 requires `yes`
+and impact ≥ 2. Unclear cases with no personal data receive M13 only.
 
 The [staff AI Assessment view](frontend.md#incident-and-assessment-views) will
 show **Likely disclosure — verify**, **Possible disclosure — investigate**, or

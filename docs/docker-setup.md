@@ -145,12 +145,13 @@ For the core setup, after applying both migration chains and provisioning the
 demo accounts, put `DEMO_INCIDENTS_ENABLED=true` in the root `.env` or run
 `DEMO_INCIDENTS_ENABLED=true make docker-up`.
 
-Sign in as an admin and use **Admin → Demo data**. Each click adds up to ten
+Sign in as an admin and use **Admin → Demo data**. Choose **Add 1 incident**
+or the batch button for up to ten
 randomly selected unused `[Demo]` reports across `employee_a`, `employee_b`,
 and `analyst`, with no assigned analyst, category, or severity. The normal
-assessment jobs queue even if AI is off. With the current catalog, a fresh
-database gets ten reports on the first click and five on the second. The button
-disappears when all scenarios are used. Archiving a report does not free its
+assessment jobs queue even if AI is off. The batch button shows the number
+available up to ten and disappears when only one remains. Both controls
+disappear when all scenarios are used. Archiving a report does not free its
 scenario for reuse, and incident migration `00009` counts previously seeded
 reports when upgrading. No CSV upload is needed.
 
