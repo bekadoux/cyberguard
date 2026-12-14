@@ -273,14 +273,18 @@ export const adminApi = {
       return invalidResponse();
     return { enabled: value.enabled, remaining: value.remaining };
   },
-  addDemoIncidents: async () => {
-    const value = await request('/admin/demo-incidents', { method: 'POST', body: {} });
+  addDemoIncidents: async (count?: 1 | 10) => {
+    const limit = count ?? demoIncidentBatchLimit;
+    const value = await request('/admin/demo-incidents', {
+      method: 'POST',
+      body: { count },
+    });
     if (
       !isRecord(value) ||
       !isCount(value.created) ||
-      value.created > demoIncidentBatchLimit ||
+      value.created > limit ||
       !isCount(value.remaining) ||
-      (value.created < demoIncidentBatchLimit && value.remaining !== 0)
+      (value.created < limit && value.remaining !== 0)
     )
       return invalidResponse();
     return { created: value.created, remaining: value.remaining };

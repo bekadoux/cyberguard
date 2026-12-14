@@ -145,7 +145,65 @@ func TestHandoffWorkflowDatabasePermissions(t *testing.T) {
 		t.Fatalf("feedback category=%q reviews=%d err=%v", category, reviews, err)
 	}
 	request("PATCH", base+"/fields", `{"category":"phishing","severity":"high"}`, analyst, 200)
+	disclosure := base + "/disclosure/" + job.String()
+	decision := `{"expected_revision":0,"outcome":"confirmed","personal_data_involved":"yes","weakness_found":true}`
+	request("GET", disclosure, "", emp1, 403)
+	request("POST", disclosure, decision, emp1, 403)
+	request("GET", "/incidents/"+otherID+"/disclosure/"+job.String(), "", admin, 404)
+	request("POST", disclosure, decision, analyst, 409)
 	request("POST", base+"/transition", `{"status":"investigating"}`, analyst, 200)
+	request("POST", disclosure, `{}`, analyst, 400)
+	request("POST", disclosure, decision, analyst, 409) // legacy assessment
+	const scoredAssessment = `{
+		"schema_version":"1.0","is_fake":false,"disclaimer":"Advisory test data",
+		"triage":{"model":"test","suggested_category":"phishing","potential_impact":2,
+			"category_probabilities":{"phishing":0.9},"indicator_probabilities":{"credentials_entered":0.95},
+			"needs_human_review":true},
+		"brief":{"summary":"Synthetic report","reported_facts":[],"unknowns":[],"follow_up_questions":[],"suggested_steps":[]},
+		"disclosure":` + validScoredDisclosure + `}`
+	if _, err := reports.Migrator.Exec(ctx, `UPDATE assessment_results
+		SET assessment=$2::jsonb #- '{disclosure,score}' WHERE job_id=$1`, job, scoredAssessment); err != nil {
+		t.Fatal(err)
+	}
+	request("POST", disclosure, decision, analyst, 409) // labelled but missing the score
+	if _, err := reports.Migrator.Exec(ctx, `UPDATE assessment_results SET assessment=$2 WHERE job_id=$1`, job, scoredAssessment); err != nil {
+		t.Fatal(err)
+	}
+	request("POST", disclosure, decision, analyst, 201)
+	request("POST", disclosure, decision, admin, 409)
+	request("POST", disclosure, `{"expected_revision":1,"outcome":"not_confirmed","personal_data_involved":"no","weakness_found":false}`, admin, 201)
+	saved := authRequest(router, "GET", disclosure, "", analyst)
+	if saved.Code != 200 || !strings.Contains(saved.Body.String(), `"measure_ids":["M10","M11","M12","M13","M14","M15"]`) ||
+		!strings.Contains(saved.Body.String(), `"measure_ids":["M13"]`) {
+		t.Fatalf("missing disclosure revisions: %s", saved.Body.String())
+	}
+	if _, err := reports.Runtime.Exec(ctx, "DELETE FROM disclosure_decisions"); !isPGCode(err, "42501") {
+		t.Fatalf("runtime can delete decisions: %v", err)
+	}
+
+	// A false positive may be reopened without ever confirming a category.
+	// Use the suggestion for prevention, but keep the incident unclassified.
+	otherBase := "/incidents/" + otherID
+	request("POST", otherBase+"/claim", "{}", analyst, 200)
+	request("POST", otherBase+"/transition", `{"status":"false_positive","reason":"Initially benign"}`, analyst, 200)
+	request("POST", otherBase+"/transition", `{"status":"investigating","reason":"New evidence"}`, admin, 200)
+	if _, err := reports.Migrator.Exec(ctx, `WITH completed AS (
+		UPDATE assessment_jobs SET status='completed', finished_at=now() WHERE id=$1 RETURNING id
+	) UPDATE assessment_results SET assessment=$2 FROM completed WHERE job_id=completed.id`, legacy, scoredAssessment); err != nil {
+		t.Fatal(err)
+	}
+	fallback := authRequest(router, "POST", otherBase+"/disclosure/"+legacy.String(), decision, analyst)
+	if fallback.Code != 201 || !strings.Contains(fallback.Body.String(), `"M14","M15"`) {
+		t.Fatalf("missing phishing prevention on reopened incident: %d %s", fallback.Code, fallback.Body)
+	}
+	var suggestedOnly bool
+	err = reports.Runtime.QueryRow(ctx, `SELECT i.category IS NULL AND d.category='phishing'
+		FROM disclosure_decisions d JOIN assessment_results ar USING (job_id)
+		JOIN incidents i ON i.id=ar.incident_id WHERE d.job_id=$1`, legacy).Scan(&suggestedOnly)
+	if err != nil || !suggestedOnly {
+		t.Fatalf("expected a suggestion only in the disclosure decision: %v", err)
+	}
+
 	request("POST", base+"/comments", `{"text":"Internal evidence","visibility":"internal"}`, analyst, 201)
 	request("GET", base+"/comments", "", emp1, 200)
 	employeeComments := authRequest(router, "GET", base+"/comments", "", emp1)

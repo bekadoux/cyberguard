@@ -53,12 +53,14 @@ func (a *HandoffAPI) addDemoIncidents(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 404, "not_found", "Demo incident creation is disabled.")
 		return
 	}
-	var body *struct{}
-	if !decodeHandoffJSON(w, r, &body) {
+	body := struct {
+		Count int `json:"count"`
+	}{Count: demoseed.BatchLimit}
+	if !decodeStrictHandoffJSON(w, r, &body) {
 		return
 	}
-	if body == nil {
-		writeError(w, 400, "invalid_request", "Expected an empty JSON object.")
+	if body.Count != 1 && body.Count != demoseed.BatchLimit {
+		writeError(w, 400, "invalid_request", "Count must be 1 or 10 when supplied.")
 		return
 	}
 
@@ -112,6 +114,7 @@ func (a *HandoffAPI) addDemoIncidents(w http.ResponseWriter, r *http.Request) {
 	// Spread reports evenly; any extra cases go to random reporters.
 	order := rand.Perm(len(reporters))
 	batch := demoseed.SampleIncidents(available)
+	batch = batch[:min(body.Count, len(batch))]
 	for i, scenario := range batch {
 		// Use the same insert and snapshot/job triggers as employee submissions.
 		item, err := queries.CreateIncident(ctx, db.CreateIncidentParams{

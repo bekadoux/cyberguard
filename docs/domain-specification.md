@@ -321,9 +321,9 @@ The examples below are synthetic and contain no real passwords or company data.
 
 The full set contains 80 labelled descriptions (61 English, 19 Slovak) in
 [demo-incidents.csv](demo-incidents.csv). These are reference labels, not measured
-model results. **Admin → Demo data** adds up to ten randomly selected synthetic
-reports per click from a catalog of 15 scenarios based on this set (12 English,
-3 Slovak) until the catalog is used up.
+model results. **Admin → Demo data** adds one report or a batch of up to ten
+randomly selected synthetic reports from a separate catalog of 15 scenarios
+(10 English, 5 Slovak) until the catalog is used up.
 
 Presentation scenario: two browsers side by side, an analyst in one and the employee
 in the other. The employee submits scenario no. 2; the analyst sees it in the queue

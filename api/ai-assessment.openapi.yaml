@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: CyberGuard AI Assessment API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Proposed read-only AI assessment API. Intended behind same-origin Caddy /ai.
     Go owns login and checks current role and incident access on every read.
@@ -75,6 +75,50 @@ paths:
 
 components:
   schemas:
+    Disclosure:
+      type: object
+      description: Optional stage 1 result. Absence means legacy or module disabled.
+      required: [schema_version, stage, label, risk_level, measures]
+      properties:
+        schema_version: {const: '1.0'}
+        stage: {const: 1}
+        label: {enum: [likely, possible, not_scored]}
+        risk_level: {enum: [R0, R1, R2, R3]}
+        measures:
+          type: array
+          maxItems: 9
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, type, title, cost, time, reason]
+            properties:
+              id: {type: string, pattern: '^M0[1-9]$'}
+              type: {enum: [containment, investigation, notification, escalation]}
+              title: {type: string, minLength: 1, maxLength: 500}
+              cost: {enum: [low, medium, high]}
+              time: {type: string, minLength: 1, maxLength: 100}
+              reason: {type: string, minLength: 1, maxLength: 500}
+      unevaluatedProperties: false
+      oneOf:
+        - required: [reason]
+          properties:
+            label: {const: not_scored}
+            reason: {enum: [attention, outside_scope, insufficient_information, model_unavailable]}
+            risk_level: {const: R0}
+            measures: {maxItems: 0}
+        - required: [model_version, score, credentials_entered, priority, rules_version, cost_ceiling, response_target]
+          properties:
+            label: {enum: [likely, possible]}
+            risk_level: {enum: [R1, R2, R3]}
+            model_version: {type: string, minLength: 1, maxLength: 100}
+            score: {type: number, minimum: 0, maximum: 1, description: Probability of VCDB Yes}
+            credentials_entered: {type: boolean, description: Signal used by the stage 1 rules}
+            priority: {enum: [P1, P2, P3, P4]}
+            rules_version: {const: '1.0'}
+            cost_ceiling: {enum: [low, medium, high]}
+            response_target: {type: string, minLength: 1, maxLength: 100}
+            measures: {minItems: 1}
+            explanation: {type: [string, 'null'], maxLength: 2000}
     StoredAssessment:
       type: object
       description: |
@@ -87,6 +131,7 @@ components:
         schema_version: {type: string, const: '1.0'}
         is_fake: {type: boolean}
         disclaimer: {type: string}
+        disclosure: {$ref: '#/components/schemas/Disclosure'}
         triage:
           type: object
           required: [model, suggested_category, category_probabilities, indicator_probabilities, needs_human_review]

@@ -325,9 +325,9 @@ Nasledujúce príklady sú syntetické, bez skutočných hesiel a firemných úd
 
 Celá sada obsahuje 80 označených popisov (61 anglických, 19 slovenských) v súbore
 [demo-incidents.csv](demo-incidents.csv). Ide o referenčné označenia, nie výsledky
-merania modelu. **Admin → Demo data** pridá jedným kliknutím najviac desať náhodne
-vybraných syntetických hlásení z katalógu 15 scenárov založených na tejto sade
-(12 anglických, 3 slovenské), kým sa katalóg nevyčerpá.
+merania modelu. **Admin → Demo data** pridá jedno hlásenie alebo dávku najviac
+desiatich náhodne vybraných syntetických hlásení zo samostatného katalógu
+15 scenárov (10 anglických, 5 slovenských), kým sa katalóg nevyčerpá.
 
 Scenár pre prezentáciu: dva prehliadače vedľa seba, v jednom analytik a v druhom
 zamestnanec. Zamestnanec odošle scenár č. 2; analytik ho vidí vo fronte aj s

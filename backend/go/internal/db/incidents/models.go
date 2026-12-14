@@ -45,6 +45,18 @@ type DemoIncidentScenario struct {
 	IncidentID pgtype.UUID
 }
 
+type DisclosureDecision struct {
+	JobID                pgtype.UUID
+	Revision             int32
+	AnalystID            pgtype.UUID
+	Outcome              string
+	PersonalDataInvolved string
+	WeaknessFound        bool
+	Category             string
+	Recommendations      []byte
+	CreatedAt            pgtype.Timestamptz
+}
+
 type Incident struct {
 	ID                pgtype.UUID
 	ReporterID        pgtype.UUID
