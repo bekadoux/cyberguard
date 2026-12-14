@@ -1,6 +1,7 @@
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
-from pydantic import BaseModel, Field, ConfigDict
+
+from pydantic import BaseModel, ConfigDict, Field
 
 Category = Literal[
     "phishing", "malware", "account_compromise", "data_exposure", "lost_device",
@@ -39,14 +40,21 @@ class Brief(BaseModel):
     suggested_steps: list[str] = Field(max_length=5)
 
 
+# Match Go's required handoff text: no NUL, at least one non-whitespace
+# character. Preserve the original value and count padding toward the limit.
+DisclosureText = Annotated[
+    str, Field(min_length=1, pattern=r'^[^\x00]*[^\s\x00][^\x00]*$')
+]
+
+
 class DisclosureMeasure(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str = Field(pattern=r"^M0[1-9]$")
     type: Literal["containment", "investigation", "notification", "escalation"]
-    title: str = Field(min_length=1, max_length=500)
+    title: DisclosureText = Field(max_length=500)
     cost: Literal["low", "medium", "high"]
-    time: str = Field(min_length=1, max_length=100)
-    reason: str = Field(min_length=1, max_length=500)
+    time: DisclosureText = Field(max_length=100)
+    reason: DisclosureText = Field(max_length=500)
 
 
 class DisclosureBase(BaseModel):
@@ -57,21 +65,23 @@ class DisclosureBase(BaseModel):
 
 class SkippedDisclosure(DisclosureBase):
     label: Literal["not_scored"]
-    reason: Literal["attention", "outside_scope", "insufficient_information", "model_unavailable"]
+    reason: Literal[
+        "attention", "outside_scope", "insufficient_information", "model_unavailable"
+    ]
     risk_level: Literal["R0"] = "R0"
     measures: list[DisclosureMeasure] = Field(default_factory=list, max_length=0)
 
 
 class ScoredDisclosure(DisclosureBase):
     label: Literal["likely", "possible"]
-    model_version: str = Field(min_length=1, max_length=100)
+    model_version: DisclosureText = Field(max_length=100)
     score: float = Field(ge=0, le=1)
     credentials_entered: bool
     risk_level: Literal["R1", "R2", "R3"]
     priority: Literal["P1", "P2", "P3", "P4"]
     rules_version: Literal["1.0"] = "1.0"
     cost_ceiling: Literal["low", "medium", "high"]
-    response_target: str = Field(min_length=1, max_length=100)
+    response_target: DisclosureText = Field(max_length=100)
     measures: list[DisclosureMeasure] = Field(min_length=1, max_length=9)
     explanation: str | None = Field(default=None, max_length=2000)
 

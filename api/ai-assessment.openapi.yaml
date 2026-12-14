@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: CyberGuard AI Assessment API
-  version: 0.2.0
+  version: 0.2.1
   description: |
     Proposed read-only AI assessment API. Intended behind same-origin Caddy /ai.
     Go owns login and checks current role and incident access on every read.
@@ -75,6 +75,12 @@ paths:
 
 components:
   schemas:
+    DisclosureText:
+      type: string
+      description: NUL-free text containing at least one non-whitespace character.
+      minLength: 1
+      # Use Unicode White_Space explicitly; JavaScript \s differs from Go and Python.
+      pattern: '^[^\u0000]*[^\u0000\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000][^\u0000]*$'
     Disclosure:
       type: object
       description: Optional stage 1 result. Absence means legacy or module disabled.
@@ -94,10 +100,10 @@ components:
             properties:
               id: {type: string, pattern: '^M0[1-9]$'}
               type: {enum: [containment, investigation, notification, escalation]}
-              title: {type: string, minLength: 1, maxLength: 500}
+              title: {$ref: '#/components/schemas/DisclosureText', maxLength: 500}
               cost: {enum: [low, medium, high]}
-              time: {type: string, minLength: 1, maxLength: 100}
-              reason: {type: string, minLength: 1, maxLength: 500}
+              time: {$ref: '#/components/schemas/DisclosureText', maxLength: 100}
+              reason: {$ref: '#/components/schemas/DisclosureText', maxLength: 500}
       unevaluatedProperties: false
       oneOf:
         - required: [reason]
@@ -110,13 +116,13 @@ components:
           properties:
             label: {enum: [likely, possible]}
             risk_level: {enum: [R1, R2, R3]}
-            model_version: {type: string, minLength: 1, maxLength: 100}
+            model_version: {$ref: '#/components/schemas/DisclosureText', maxLength: 100}
             score: {type: number, minimum: 0, maximum: 1, description: Probability of VCDB Yes}
             credentials_entered: {type: boolean, description: Signal used by the stage 1 rules}
             priority: {enum: [P1, P2, P3, P4]}
             rules_version: {const: '1.0'}
             cost_ceiling: {enum: [low, medium, high]}
-            response_target: {type: string, minLength: 1, maxLength: 100}
+            response_target: {$ref: '#/components/schemas/DisclosureText', maxLength: 100}
             measures: {minItems: 1}
             explanation: {type: [string, 'null'], maxLength: 2000}
     StoredAssessment:

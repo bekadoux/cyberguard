@@ -1,0 +1,8 @@
+[
+  {"text": "", "valid": false},
+  {"text": " ", "valid": false},
+  {"text": "\t\n\u0085\u00a0\u2003\u3000", "valid": false},
+  {"text": "a\u0000b", "valid": false},
+  {"text": "  do jednej hodiny  ", "valid": true},
+  {"text": "\nOveriť prístup\n", "valid": true}
+]

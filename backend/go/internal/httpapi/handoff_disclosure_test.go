@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 )
@@ -17,6 +19,35 @@ const validScoredDisclosure = `{
 		{"id":"M08","type":"notification","title":"Notify manager","cost":"low","time":"minutes","reason":"High priority"}
 	], "explanation":null
 }`
+
+func TestDisclosureTextContract(t *testing.T) {
+	raw, err := os.ReadFile("../../../../api/testdata/disclosure-text.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Text  string `json:"text"`
+		Valid bool   `json:"valid"`
+	}
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatal(err)
+	}
+	var d scoredDisclosure
+	if err := json.Unmarshal([]byte(validScoredDisclosure), &d); err != nil {
+		t.Fatal(err)
+	}
+	m := &d.Measures[0]
+	for _, field := range []*string{&d.ModelVersion, &d.ResponseTarget, &m.Title, &m.Time, &m.Reason} {
+		original := *field
+		for _, tc := range cases {
+			*field = tc.Text
+			if d.valid() != tc.Valid {
+				t.Errorf("replacing %q with %q: expected valid=%v", original, tc.Text, tc.Valid)
+			}
+		}
+		*field = original
+	}
+}
 
 func TestDisclosureRuleInputs(t *testing.T) {
 	const inputs = `{"disclosure":` + validScoredDisclosure + `,"potential_impact":null,"suggested_category":"phishing"}`
