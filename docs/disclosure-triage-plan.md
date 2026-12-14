@@ -137,7 +137,10 @@ For the first worked example in the rules, the 201 response is:
 
 Use the latest revision for a correction. On a stale revision (409), read
 the latest decision before submitting again. Go stores each decision and its
-ordered catalog IDs together, using the incident's confirmed category. For
+ordered catalog IDs together. The saved category is the one used for advice:
+the incident's confirmed category, otherwise Kev's suggestion, otherwise
+`other` (no category-specific prevention). These fallbacks never set the
+incident's category. Incomplete or invalid stage 1 results return 409. For
 `not_confirmed`, `weakness_found` gates additional prevention. Unknown personal
 data prompts review of M10 for `unclear` or `confirmed`; M11 requires `yes`
 and impact ≥ 2. Unclear cases with no personal data receive M13 only.

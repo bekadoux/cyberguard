@@ -14,12 +14,14 @@ WHERE i.id=sqlc.arg(incident_id) AND ar.job_id=sqlc.arg(job_id) AND i.archived_a
 -- Caller holds the incident row lock through revision check and insert.
 SELECT COALESCE((SELECT max(d.revision) FROM disclosure_decisions d
                  WHERE d.job_id=ar.job_id),0)::int AS revision,
-    COALESCE(ar.assessment #>> '{disclosure,priority}','')::text AS priority,
-    COALESCE((ar.assessment #>> '{triage,potential_impact}')::float8,2)::float8 AS impact,
-    (ar.assessment @> '{"disclosure":{"credentials_entered":true}}')::boolean AS credentials,
-    COALESCE(ar.source_kind='kev_llm' AND j.status='completed'
-        AND ar.assessment #>> '{disclosure,schema_version}'='1.0'
-        AND ar.assessment #>> '{disclosure,label}' IN ('likely','possible'),false)::boolean AS eligible
+    (ar.source_kind='kev_llm' AND j.status='completed'
+        AND ar.assessment @> '{"schema_version":"1.0","is_fake":false,"triage":{}}')::boolean AS eligible,
+    -- Keep JSON types intact so malformed inputs cannot turn into rule defaults.
+    jsonb_build_object(
+        'disclosure', ar.assessment->'disclosure',
+        'potential_impact', ar.assessment #> '{triage,potential_impact}',
+        'suggested_category', ar.assessment #> '{triage,suggested_category}'
+    )::jsonb AS inputs
 FROM assessment_results ar JOIN assessment_jobs j ON j.id=ar.job_id
 WHERE ar.job_id=sqlc.arg(job_id) AND ar.incident_id=sqlc.arg(incident_id);
 

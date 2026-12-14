@@ -154,9 +154,19 @@ func TestHandoffWorkflowDatabasePermissions(t *testing.T) {
 	request("POST", base+"/transition", `{"status":"investigating"}`, analyst, 200)
 	request("POST", disclosure, `{}`, analyst, 400)
 	request("POST", disclosure, decision, analyst, 409) // legacy assessment
-	if _, err := reports.Migrator.Exec(ctx, `UPDATE assessment_results SET assessment=assessment ||
-	    '{"disclosure":{"schema_version":"1.0","label":"likely","priority":"P1","credentials_entered":true}}'::jsonb
-	    WHERE job_id=$1`, job); err != nil {
+	const scoredAssessment = `{
+		"schema_version":"1.0","is_fake":false,"disclaimer":"Advisory test data",
+		"triage":{"model":"test","suggested_category":"phishing","potential_impact":2,
+			"category_probabilities":{"phishing":0.9},"indicator_probabilities":{"credentials_entered":0.95},
+			"needs_human_review":true},
+		"brief":{"summary":"Synthetic report","reported_facts":[],"unknowns":[],"follow_up_questions":[],"suggested_steps":[]},
+		"disclosure":` + validScoredDisclosure + `}`
+	if _, err := reports.Migrator.Exec(ctx, `UPDATE assessment_results
+		SET assessment=$2::jsonb #- '{disclosure,score}' WHERE job_id=$1`, job, scoredAssessment); err != nil {
+		t.Fatal(err)
+	}
+	request("POST", disclosure, decision, analyst, 409) // labelled but missing the score
+	if _, err := reports.Migrator.Exec(ctx, `UPDATE assessment_results SET assessment=$2 WHERE job_id=$1`, job, scoredAssessment); err != nil {
 		t.Fatal(err)
 	}
 	request("POST", disclosure, decision, analyst, 201)
@@ -170,6 +180,30 @@ func TestHandoffWorkflowDatabasePermissions(t *testing.T) {
 	if _, err := reports.Runtime.Exec(ctx, "DELETE FROM disclosure_decisions"); !isPGCode(err, "42501") {
 		t.Fatalf("runtime can delete decisions: %v", err)
 	}
+
+	// A false positive may be reopened without ever confirming a category.
+	// Use the suggestion for prevention, but keep the incident unclassified.
+	otherBase := "/incidents/" + otherID
+	request("POST", otherBase+"/claim", "{}", analyst, 200)
+	request("POST", otherBase+"/transition", `{"status":"false_positive","reason":"Initially benign"}`, analyst, 200)
+	request("POST", otherBase+"/transition", `{"status":"investigating","reason":"New evidence"}`, admin, 200)
+	if _, err := reports.Migrator.Exec(ctx, `WITH completed AS (
+		UPDATE assessment_jobs SET status='completed', finished_at=now() WHERE id=$1 RETURNING id
+	) UPDATE assessment_results SET assessment=$2 FROM completed WHERE job_id=completed.id`, legacy, scoredAssessment); err != nil {
+		t.Fatal(err)
+	}
+	fallback := authRequest(router, "POST", otherBase+"/disclosure/"+legacy.String(), decision, analyst)
+	if fallback.Code != 201 || !strings.Contains(fallback.Body.String(), `"M14","M15"`) {
+		t.Fatalf("missing phishing prevention on reopened incident: %d %s", fallback.Code, fallback.Body)
+	}
+	var suggestedOnly bool
+	err = reports.Runtime.QueryRow(ctx, `SELECT i.category IS NULL AND d.category='phishing'
+		FROM disclosure_decisions d JOIN assessment_results ar USING (job_id)
+		JOIN incidents i ON i.id=ar.incident_id WHERE d.job_id=$1`, legacy).Scan(&suggestedOnly)
+	if err != nil || !suggestedOnly {
+		t.Fatalf("expected a suggestion only in the disclosure decision: %v", err)
+	}
+
 	request("POST", base+"/comments", `{"text":"Internal evidence","visibility":"internal"}`, analyst, 201)
 	request("GET", base+"/comments", "", emp1, 200)
 	employeeComments := authRequest(router, "GET", base+"/comments", "", emp1)

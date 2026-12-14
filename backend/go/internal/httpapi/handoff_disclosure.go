@@ -62,7 +62,7 @@ func (a *HandoffAPI) recordDisclosure(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input disclosureInput
-	if !decodeHandoffJSON(w, r, &input) {
+	if !decodeStrictHandoffJSON(w, r, &input) {
 		return
 	}
 	if !input.valid() {
@@ -88,8 +88,8 @@ func (a *HandoffAPI) recordDisclosure(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 403, "forbidden", "Assigned analyst required.")
 		return
 	}
-	if current.status != "investigating" || current.category == nil {
-		writeError(w, 409, "conflict", "An active investigation with a category is required.")
+	if current.status != "investigating" {
+		writeError(w, 409, "conflict", "An active investigation is required.")
 		return
 	}
 	queries := db.New(tx)
@@ -98,12 +98,13 @@ func (a *HandoffAPI) recordDisclosure(w http.ResponseWriter, r *http.Request) {
 		handoffStorageError(w, err)
 		return
 	}
-	if !result.Eligible || result.Revision != *input.ExpectedRevision {
+	rules, valid := disclosureRuleInputs(result.Inputs, current.category)
+	if !result.Eligible || !valid || result.Revision != *input.ExpectedRevision {
 		writeError(w, 409, "conflict", "A scored assessment and the latest decision revision are required.")
 		return
 	}
 	advice, err := json.Marshal(map[string]any{"stage": 2, "rules_version": "1.0",
-		"measure_ids": followUpMeasures(input, *current.category, result.Priority, result.Impact, result.Credentials)})
+		"measure_ids": followUpMeasures(input, rules.category, rules.priority, rules.impact, rules.credentials)})
 	if err != nil {
 		handoffStorageError(w, err)
 		return
@@ -112,7 +113,7 @@ func (a *HandoffAPI) recordDisclosure(w http.ResponseWriter, r *http.Request) {
 	err = queries.AppendDisclosureDecision(ctx, db.AppendDisclosureDecisionParams{
 		JobID: job, Revision: revision, AnalystID: actor, Outcome: input.Outcome,
 		PersonalDataInvolved: input.Personal, WeaknessFound: *input.Weakness,
-		Category: *current.category, Recommendations: advice,
+		Category: rules.category, Recommendations: advice,
 	})
 	if err != nil {
 		handoffStorageError(w, err)
