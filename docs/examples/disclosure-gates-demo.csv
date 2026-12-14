@@ -1,0 +1,13 @@
+intake_text,language,expected,review_status,source,reviewer,data_kind
+"asdf qwerty",en,insufficient_information,approved,handwritten demo,fixture author,synthetic_fixture
+"The cafeteria menu is not to my liking.",en,attention,approved,handwritten demo,fixture author,synthetic_fixture
+"Our public website is unavailable; the hosting provider reports a network interruption.",en,outside_scope,approved,handwritten demo,fixture author,synthetic_fixture
+"I emailed a spreadsheet containing customer details to an unknown address.",en,pass,approved,handwritten demo,fixture author,synthetic_fixture
+"My work laptop was stolen; I do not know whether it was encrypted.",en,pass,approved,handwritten demo,fixture author,synthetic_fixture
+"I entered my work password on a page that looked like our company login but had a different domain.",en,pass,approved,handwritten demo,fixture author,synthetic_fixture
+"ahoj xyzxyz",sk,insufficient_information,approved,handwritten demo,fixture author,synthetic_fixture
+"Chcem zmeniť farbu pozadia pracovnej plochy.",sk,attention,approved,handwritten demo,fixture author,synthetic_fixture
+"Interná aplikácia je nedostupná po plánovanom výpadku siete.",sk,outside_scope,approved,handwritten demo,fixture author,synthetic_fixture
+"Poslal som súbor s údajmi zákazníkov na nesprávnu e-mailovú adresu.",sk,pass,approved,handwritten demo,fixture author,synthetic_fixture
+"Stratil som pracovný notebook vo vlaku a neviem či bol šifrovaný.",sk,pass,approved,handwritten demo,fixture author,synthetic_fixture
+"Zadal som heslo do stránky ktorá vyzerala ako firemné prihlásenie ale mala inú doménu.",sk,pass,approved,handwritten demo,fixture author,synthetic_fixture

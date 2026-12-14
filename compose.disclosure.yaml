@@ -1,0 +1,16 @@
+# Optional local overlay, only after reviewing genuine-intake model and gate results.
+# Combine with compose.yaml and compose.ai.yaml (and other existing local overlays as needed).
+services:
+  ai-worker:
+    environment:
+      AI_DISCLOSURE_ENABLED: ${AI_DISCLOSURE_ENABLED:-false}
+      AI_DISCLOSURE_MODEL_PATH: /disclosure/model.json
+      AI_DISCLOSURE_GATE_THRESHOLD: ${AI_DISCLOSURE_GATE_THRESHOLD:-0.5}
+      AI_DISCLOSURE_SIGNAL_THRESHOLD: ${AI_DISCLOSURE_SIGNAL_THRESHOLD:-0.7}
+    volumes:
+      - type: bind
+        source: ${AI_DISCLOSURE_ARTIFACT_DIR:-./.local/disclosure}
+        target: /disclosure
+        read_only: true
+        bind:
+          create_host_path: false

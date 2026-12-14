@@ -34,6 +34,10 @@ class Settings:
     go_ca_file: str = ''
     require_tls: bool = False
     check_dependencies: bool = False
+    disclosure_enabled: bool = False
+    disclosure_model_path: str = ""
+    disclosure_gate_threshold: float = 0.5
+    disclosure_signal_threshold: float = 0.7
 
     def http_verify(self) -> ssl.SSLContext | bool:
         """Use explicit private-CA trust without enabling environment proxies."""
@@ -67,6 +71,10 @@ class Settings:
             go_ca_file=os.environ.get('AI_GO_CA_FILE', ''),
             require_tls=boolean_setting('AI_REQUIRE_TLS'),
             check_dependencies=boolean_setting('AI_CHECK_DEPENDENCIES'),
+            disclosure_enabled=boolean_setting('AI_DISCLOSURE_ENABLED'),
+            disclosure_model_path=os.environ.get('AI_DISCLOSURE_MODEL_PATH', ''),
+            disclosure_gate_threshold=float(os.environ.get('AI_DISCLOSURE_GATE_THRESHOLD', '0.5')),
+            disclosure_signal_threshold=float(os.environ.get('AI_DISCLOSURE_SIGNAL_THRESHOLD', '0.7')),
         )
         if not result.database_url or not result.internal_token:
             raise ValueError('AI_DATABASE_URL and AI_INTERNAL_TOKEN required')
@@ -74,6 +82,8 @@ class Settings:
             raise ValueError('Invalid lease or attempts')
         if result.poll_seconds <= 0 or result.request_timeout <= 0:
             raise ValueError('Invalid timeout')
+        if not all(0 < x <= 1 for x in (result.disclosure_gate_threshold, result.disclosure_signal_threshold)):
+            raise ValueError("Invalid disclosure gate/signal threshold")
         if result.require_tls:
             result.validate_tls()
         return result

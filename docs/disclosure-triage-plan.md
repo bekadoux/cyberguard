@@ -95,7 +95,8 @@ category, signals and potential impact, and the rationale based on four
 decision factors: risk, impact, time and cost. Stage 1 recommendations are
 ready right after the prediction, before the analyst confirms the threat;
 stage 2 adds follow-up measures once the analyst records the disclosure outcome.
-The rules choose the measures; the LLM only explains them to the analyst.
+The rules choose the measures; each selected measure has a fixed catalog
+explanation for the analyst.
 
 ## 5. API, database, and frontend
 
