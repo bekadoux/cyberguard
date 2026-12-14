@@ -48,7 +48,9 @@ func (a *HandoffAPI) disclosureHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	history, err := db.New(a.incidentDB).DisclosureHistory(ctx, db.DisclosureHistoryParams{IncidentID: id, JobID: job})
+	history, err := db.New(a.incidentDB).DisclosureHistory(ctx, db.DisclosureHistoryParams{
+		IncidentID: id, JobID: job, IncludeArchived: a.user(r).Role == "admin",
+	})
 	if err != nil {
 		handoffStorageError(w, err)
 		return

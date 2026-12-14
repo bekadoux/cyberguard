@@ -22,7 +22,7 @@ from Go. Deployment uses verified TLS; see [deployment architecture](deployment.
   [`db/migrations/`](../db/migrations) owns the two Goose migration chains.
   Apply new numbered migrations rather than editing shared/applied migrations.
   Add explicit grants for new tables. Python does not run its own migrations.
-- Current heads are identity `00005` and incidents `00011`. The incident insert
+- Current heads are identity `00005` and incidents `00012`. The incident insert
   trigger writes the snapshot, initial job, and submitted event in the incident
   transaction. One initial job per incident is enforced in PostgreSQL.
 - Human AI review is an incident action, unique by normalized job UUID. Accepting or
@@ -39,6 +39,9 @@ from Go. Deployment uses verified TLS; see [deployment architecture](deployment.
   Go. Each `(job_id, revision)` links a human outcome and its stage 2 advice to
   one stored assessment. Stage 1 remains in `assessment_results.assessment`;
   there is no backfill or new AI database permission.
+- Incident `00012` adds staff audit links for existing and new disclosure decisions,
+  retaining the original actor and timestamp. It refuses downgrade if any decisions
+  exist, protecting the history from the `00011` table drop.
 - Edit handwritten queries in `backend/go/sql/{identity,incidents}/`, regenerate
   with `make go-sqlc`, and commit the result. `make go-sqlc-check` verifies generation;
   never edit the generated `backend/go/internal/db/` packages by hand.

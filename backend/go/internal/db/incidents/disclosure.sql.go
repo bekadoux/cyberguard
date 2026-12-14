@@ -51,7 +51,12 @@ SELECT COALESCE((SELECT max(d.revision) FROM disclosure_decisions d
     jsonb_build_object(
         'disclosure', ar.assessment->'disclosure',
         'potential_impact', ar.assessment #> '{triage,potential_impact}',
-        'suggested_category', ar.assessment #> '{triage,suggested_category}'
+        -- Rejection leaves the stored assessment intact but rules out its category fallback.
+        'suggested_category', CASE WHEN NOT EXISTS (
+            SELECT 1 FROM incident_actions a
+            WHERE a.incident_id=ar.incident_id AND a.action='ai_feedback_submitted'
+                AND (a.details->>'job_id')::uuid=ar.job_id AND a.details->>'decision'='rejected'
+        ) THEN ar.assessment #> '{triage,suggested_category}' END
     )::jsonb AS inputs
 FROM assessment_results ar JOIN assessment_jobs j ON j.id=ar.job_id
 WHERE ar.job_id=$1 AND ar.incident_id=$2
@@ -86,16 +91,18 @@ SELECT COALESCE((
     FROM disclosure_decisions d WHERE d.job_id=ar.job_id
 ), '[]'::jsonb)::jsonb AS decisions
 FROM assessment_results ar JOIN incidents i ON i.id=ar.incident_id
-WHERE i.id=$1 AND ar.job_id=$2 AND i.archived_at IS NULL
+WHERE i.id=$1 AND ar.job_id=$2
+    AND (i.archived_at IS NULL OR $3::boolean)
 `
 
 type DisclosureHistoryParams struct {
-	IncidentID pgtype.UUID
-	JobID      pgtype.UUID
+	IncidentID      pgtype.UUID
+	JobID           pgtype.UUID
+	IncludeArchived bool
 }
 
 func (q *Queries) DisclosureHistory(ctx context.Context, arg DisclosureHistoryParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, disclosureHistory, arg.IncidentID, arg.JobID)
+	row := q.db.QueryRow(ctx, disclosureHistory, arg.IncidentID, arg.JobID, arg.IncludeArchived)
 	var decisions []byte
 	err := row.Scan(&decisions)
 	return decisions, err

@@ -169,7 +169,18 @@ func TestHandoffWorkflowDatabasePermissions(t *testing.T) {
 	if _, err := reports.Migrator.Exec(ctx, `UPDATE assessment_results SET assessment=$2 WHERE job_id=$1`, job, scoredAssessment); err != nil {
 		t.Fatal(err)
 	}
+	// Clearing a confirmed category still allows a non-rejected suggestion
+	// for prevention, without classifying the incident again.
+	request("PATCH", base+"/fields", `{"category":null}`, analyst, 200)
 	request("POST", disclosure, decision, analyst, 201)
+	var suggestedOnly bool
+	err = reports.Runtime.QueryRow(ctx, `SELECT i.category IS NULL AND d.category='phishing'
+		FROM disclosure_decisions d JOIN assessment_results ar USING (job_id)
+		JOIN incidents i ON i.id=ar.incident_id WHERE d.job_id=$1`, job).Scan(&suggestedOnly)
+	if err != nil || !suggestedOnly {
+		t.Fatalf("expected a suggestion only in the disclosure decision: %v", err)
+	}
+	request("PATCH", base+"/fields", `{"category":"phishing"}`, analyst, 200)
 	request("POST", disclosure, decision, admin, 409)
 	request("POST", disclosure, `{"expected_revision":1,"outcome":"not_confirmed","personal_data_involved":"no","weakness_found":false}`, admin, 201)
 	saved := authRequest(router, "GET", disclosure, "", analyst)
@@ -181,8 +192,8 @@ func TestHandoffWorkflowDatabasePermissions(t *testing.T) {
 		t.Fatalf("runtime can delete decisions: %v", err)
 	}
 
-	// A false positive may be reopened without ever confirming a category.
-	// Use the suggestion for prevention, but keep the incident unclassified.
+	// The reopened incident has no category and the legacy mixed-case job
+	// review rejected the suggestion. Do not prescribe phishing prevention.
 	otherBase := "/incidents/" + otherID
 	request("POST", otherBase+"/claim", "{}", analyst, 200)
 	request("POST", otherBase+"/transition", `{"status":"false_positive","reason":"Initially benign"}`, analyst, 200)
@@ -192,16 +203,19 @@ func TestHandoffWorkflowDatabasePermissions(t *testing.T) {
 	) UPDATE assessment_results SET assessment=$2 FROM completed WHERE job_id=completed.id`, legacy, scoredAssessment); err != nil {
 		t.Fatal(err)
 	}
-	fallback := authRequest(router, "POST", otherBase+"/disclosure/"+legacy.String(), decision, analyst)
-	if fallback.Code != 201 || !strings.Contains(fallback.Body.String(), `"M14","M15"`) {
-		t.Fatalf("missing phishing prevention on reopened incident: %d %s", fallback.Code, fallback.Body)
+	otherDisclosure := otherBase + "/disclosure/" + legacy.String()
+	fallback := authRequest(router, "POST", otherDisclosure, decision, analyst)
+	if fallback.Code != 201 || !strings.Contains(fallback.Body.String(), `"measure_ids":["M10","M11","M12","M13"]`) {
+		t.Fatalf("unexpected advice after rejection: %d %s", fallback.Code, fallback.Body)
 	}
-	var suggestedOnly bool
-	err = reports.Runtime.QueryRow(ctx, `SELECT i.category IS NULL AND d.category='phishing'
-		FROM disclosure_decisions d JOIN assessment_results ar USING (job_id)
-		JOIN incidents i ON i.id=ar.incident_id WHERE d.job_id=$1`, legacy).Scan(&suggestedOnly)
-	if err != nil || !suggestedOnly {
-		t.Fatalf("expected a suggestion only in the disclosure decision: %v", err)
+	request("PATCH", otherBase+"/fields", `{"category":"malware"}`, analyst, 200)
+	confirmed := authRequest(router, "POST", otherDisclosure, strings.Replace(decision, `"expected_revision":0`, `"expected_revision":1`, 1), analyst)
+	if confirmed.Code != 201 || !strings.Contains(confirmed.Body.String(), `"M17"`) {
+		t.Fatalf("missing confirmed prevention after rejection: %d %s", confirmed.Code, confirmed.Body)
+	}
+	otherHistory := incidentJSON(t, authRequest(router, "GET", otherDisclosure, "", analyst))["decisions"].([]any)
+	if len(otherHistory) != 2 || otherHistory[0].(map[string]any)["category"] != "malware" || otherHistory[1].(map[string]any)["category"] != "other" {
+		t.Fatalf("unexpected category history: %v", otherHistory)
 	}
 
 	request("POST", base+"/comments", `{"text":"Internal evidence","visibility":"internal"}`, analyst, 201)
@@ -231,6 +245,29 @@ func TestHandoffWorkflowDatabasePermissions(t *testing.T) {
 	request("POST", "/admin/users", `{"username":"new_employee","password":"a-long-test-password","role":"employee"}`, admin, 201)
 	request("POST", base+"/archive", `{"reason":"Test archived review visibility"}`, admin, 200)
 	request("GET", feedbackURL, "", admin, 404)
+	request("GET", disclosure, "", analyst, 404)
+	request("GET", disclosure, "", emp1, 403)
+	request("POST", disclosure, decision, admin, 404)
+	archived := authRequest(router, "GET", disclosure, "", admin)
+	if archived.Code != 200 || archived.Body.String() != saved.Body.String() {
+		t.Fatalf("archived disclosure history changed: %d %s", archived.Code, archived.Body)
+	}
+	history := incidentJSON(t, authRequest(router, "GET", base+"/history", "", admin))["history"].([]any)
+	var links int
+	for _, entry := range history {
+		event := entry.(map[string]any)
+		if event["action"] != "disclosure_decision_recorded" {
+			continue
+		}
+		links++
+		details := event["details"].(map[string]any)
+		if len(details) != 2 || details["job_id"] != job.String() || details["revision"] != float64(links) {
+			t.Fatalf("unexpected disclosure audit link: %v", event)
+		}
+	}
+	if links != 2 {
+		t.Fatalf("expected two disclosure audit links, got %d", links)
+	}
 	if _, err = reports.Runtime.Exec(ctx, `UPDATE incidents SET title='not allowed' WHERE id=$1`, id); err == nil {
 		t.Fatal("runtime role changed immutable original title")
 	}

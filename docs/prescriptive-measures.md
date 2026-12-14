@@ -160,7 +160,7 @@ add the follow-up measures.
 | **Unclear** and personal data possibly involved | M10 with the information available, completed later; M13 | GDPR allows notification in phases; waiting past 72 h is worse than an incomplete first notice |
 
 **Prevention by category** (the confirmed category, or Kev's suggestion if not
-yet confirmed):
+yet confirmed and the assessment was not rejected; otherwise `other`):
 
 | Category | Prevention |
 | --- | --- |

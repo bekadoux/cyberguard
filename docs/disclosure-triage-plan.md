@@ -119,9 +119,11 @@ it under `result.assessment.disclosure`. Use the OpenAPI `Disclosure` schema:
 
 ### Analyst → Go (stage 2)
 
-After applying incident migration `00011`, use the assessment's `job.id` at
+After applying incident migration `00012`, use the assessment's `job.id` at
 [`/api/incidents/{id}/disclosure/{job_id}`](../api/go-handoff.openapi.yaml).
 Staff GET returns `{"decisions":[]}` initially, then newest revision first.
+Each `disclosure_decision_recorded` event in staff history identifies the job
+and revision. After archiving, only admins may read the decisions by ID.
 The assigned analyst or an admin POSTs during `investigating` on a scored,
 completed non-fixture assessment:
 
@@ -138,9 +140,10 @@ For the first worked example in the rules, the 201 response is:
 Use the latest revision for a correction. On a stale revision (409), read
 the latest decision before submitting again. Go stores each decision and its
 ordered catalog IDs together. The saved category is the one used for advice:
-the incident's confirmed category, otherwise Kev's suggestion, otherwise
-`other` (no category-specific prevention). These fallbacks never set the
-incident's category. Incomplete or invalid stage 1 results return 409. For
+the incident's confirmed category, otherwise Kev's suggestion unless the
+assessment was rejected, otherwise `other` (no category-specific prevention).
+These fallbacks never set the incident's category. Incomplete or invalid
+stage 1 results return 409. For
 `not_confirmed`, `weakness_found` gates additional prevention. Unknown personal
 data prompts review of M10 for `unclear` or `confirmed`; M11 requires `yes`
 and impact ≥ 2. Unclear cases with no personal data receive M13 only.
