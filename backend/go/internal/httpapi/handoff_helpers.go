@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"io"
 	"mime"
@@ -80,17 +81,38 @@ func (a *HandoffAPI) adminOnly(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-func decodeHandoffJSON(w http.ResponseWriter, r *http.Request, dest any) bool {
+func handoffJSONBody(w http.ResponseWriter, r *http.Request) io.Reader {
 	if r.URL.RawQuery != "" {
 		writeError(w, 400, "invalid_request", "Unexpected query parameters.")
-		return false
+		return nil
 	}
 	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || mediaType != "application/json" {
 		writeError(w, 415, "unsupported_media_type", "Content-Type must be application/json.")
+		return nil
+	}
+	return http.MaxBytesReader(w, r.Body, 64<<10)
+}
+
+// Require exact field names and reject duplicate keys for new request contracts.
+func decodeStrictHandoffJSON(w http.ResponseWriter, r *http.Request, dest any) bool {
+	body := handoffJSONBody(w, r)
+	if body == nil {
 		return false
 	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
+	if err := jsonv2.UnmarshalRead(body, dest, jsonv2.RejectUnknownMembers(true)); err != nil {
+		writeError(w, 400, "invalid_request", "Invalid request body.")
+		return false
+	}
+	return true
+}
+
+func decodeHandoffJSON(w http.ResponseWriter, r *http.Request, dest any) bool {
+	body := handoffJSONBody(w, r)
+	if body == nil {
+		return false
+	}
+	dec := json.NewDecoder(body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dest); err != nil {
 		writeError(w, 400, "invalid_request", "Invalid request body.")

@@ -87,6 +87,11 @@ func TestDemoIncidentsPostgres(t *testing.T) {
 	for _, invalid := range []any{nil, 0, 2, 11, "1"} {
 		requestAccount(t, router, "POST", path, map[string]any{"count": invalid}, admin, 400)
 	}
+	for _, invalid := range []string{`{"Count":1}`, `{"count":1,"Count":10}`, `{"count":1,"count":10}`} {
+		if got := authRequest(router, "POST", path, invalid, admin); got.Code != 400 {
+			t.Fatalf("ambiguous count %s returned %d, want 400", invalid, got.Code)
+		}
+	}
 
 	req := httptest.NewRequest("POST", "http://localhost"+path, strings.NewReader("{}"))
 	req.Header.Set("Content-Type", "application/json")
