@@ -58,7 +58,10 @@ def self_test():
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--self-test-only',action='store_true');args=p.parse_args()
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--self-test-only', action='store_true')
+    p.add_argument('--export-dir', type=Path, default=E['DEFAULT_EXPORT'])
+    args = p.parse_args()
     torch.set_num_threads(2)
     if args.self_test_only: self_test();return
     import transformers
@@ -69,7 +72,7 @@ def main():
     prov = json.loads(json.dumps(prov))
     ix['test']=np.flatnonzero([r['partition']=='test' for r in rows])
     require(len(ix['test'])==1760,'Unexpected test size')
-    source=ROOT/'paired-quick-v1'; exports=E['OUT']; prepared=[]
+    source=ROOT/'paired-quick-v1'; exports=args.export_dir; prepared=[]
     # Preflight all six manifests before any historical test inference.
     for rank in (0,16):
         for seed in (42,43,44):

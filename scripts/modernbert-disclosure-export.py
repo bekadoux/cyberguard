@@ -17,7 +17,7 @@ from safetensors.torch import load_file, save_file
 from sklearn.preprocessing import StandardScaler
 
 ROOT = Path('data/disclosure/experiments/modernbert-v1')
-OUT = Path('research-artifacts/disclosure/modernbert-large/paired-quick-v1')
+DEFAULT_EXPORT = ROOT / 'exports' / 'paired-quick-v1'
 MODEL = 'answerdotai/ModernBERT-large'
 REV = '45bb4654a4d5aaff24dd11d4781fa46d39bf8c13'
 CSV_SHA = '2cfa2480e3c82f87b86e2f7a478a81d04f61a4c4c64f58a4640c78847373099e'
@@ -98,10 +98,13 @@ def self_test():
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--self-test-only', action='store_true')
+    p.add_argument('--output-dir', type=Path, default=DEFAULT_EXPORT)
     args = p.parse_args()
     torch.set_num_threads(2)
     if args.self_test_only:
         self_test(); return
+    out = args.output_dir
+    require(not out.exists(), f'{out} already exists; inspect it rather than overwrite')
     scripts = Path(__file__).resolve().parent
     source = ROOT/'paired-quick-v1'
     runs = []
@@ -139,11 +142,10 @@ def main():
     mean = torch.tensor(scaler.mean_, dtype=torch.float32)
     scale = torch.tensor(scaler.scale_, dtype=torch.float32)
     del x
-    require(not OUT.exists(), f'{OUT} already exists; inspect it rather than overwrite')
-    OUT.parent.mkdir(parents=True, exist_ok=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
     # Build in a temporary directory, publish only after every export passes.
-    with tempfile.TemporaryDirectory(prefix='.export-', dir=OUT.parent) as tmp:
-        stage = Path(tmp)/OUT.name
+    with tempfile.TemporaryDirectory(prefix='.export-', dir=out.parent) as tmp:
+        stage = Path(tmp)/out.name
         stage.mkdir()
         for name,path,report in runs:
             ck = torch.load(path/'resume-research.pt', map_location='cpu', weights_only=True)
@@ -176,8 +178,8 @@ def main():
             'and apply the saved scaler. Standard PEFT loading is not supported. '
             'The export verifies tensor roundtrip, not end-to-end inference parity. '
             'No raw narratives, embedding caches, per-row scores or optimizer checkpoints included.\n',encoding='utf-8')
-        stage.rename(OUT)
-    print(f'Export complete: {OUT}')
+        stage.rename(out)
+    print(f'Export complete: {out}')
 
 
 if __name__=='__main__':

@@ -179,7 +179,8 @@ def main():
     p.add_argument('--csv', type=Path, default=DATA)
     p.add_argument('--expected-sha256', default=EXPECTED_SHA)
     p.add_argument('--text-column', choices=['masked_text', 'historical_text'], default='masked_text')
-    p.add_argument('--batch-size', type=int, default=4)
+    p.add_argument('--batch-size', type=int, default=1,
+                   help='Use 1 (default) for the frozen and paired training pipelines')
     p.add_argument('--batch-sizes', type=int, nargs='+', default=[1, 2, 4, 8])
     p.add_argument('--sample-size', type=int, default=16)
     p.add_argument('--output-dir', type=Path, default=DATA.parent / 'embeddings')

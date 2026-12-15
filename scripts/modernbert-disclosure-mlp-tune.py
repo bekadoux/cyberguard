@@ -100,7 +100,8 @@ def main():
         v['summary']['test']=BASE['summarize'](v['runs'],'test')
     report['baseline_summary']=baseline['summary']; report['status']='complete'; BASE['atomic_json'](path,report)
     for name,s in [('base-256',baseline['summary'])]+[(k,v['summary']) for k,v in report['variants'].items()]:
-        for part in ('validation','test'):
+        # A --validation-only baseline has no historical test metrics.
+        for part in s:
             print(name,part, ' | '.join(f'{k}={s[part][k]["mean"]:.4f} +/- {s[part][k]["sample_sd"]:.4f}' for k in ('f1_equal_class','f1_macro','roc_auc','potentially_precision','potentially_recall')),flush=True)
     print('Validation-selected head:',report['validation_selected_head']); print('Report:',path)
     print('Research only; no deployment artifact exported.')

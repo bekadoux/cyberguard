@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 T = runpy.run_path(str(HERE/'modernbert-disclosure-mlp-tune.py'))
 B = T['BASE']; require = B['require']; sha = B['sha256']
 NAME = 'deep-plus-regularized'
-OUT = Path('research-artifacts/disclosure/modernbert-large/mlp-deep-plus-v1')
+DEFAULT_EXPORT = B['ROOT'] / 'exports' / 'mlp-deep-plus-v1'
 
 
 def canonical(x):
@@ -61,10 +61,14 @@ def self_test():
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--self-test-only',action='store_true'); a=p.parse_args()
+    p.add_argument('--self-test-only', action='store_true')
+    p.add_argument('--output-dir', type=Path, default=DEFAULT_EXPORT)
+    a = p.parse_args()
     torch.use_deterministic_algorithms(True)
     if a.self_test_only:
         torch.set_num_threads(4); self_test(); return
+    out = a.output_dir
+    require(not out.exists(), f'{out} already exists; refusing overwrite')
     root=B['ROOT']; src=root/'mlp-deep-plus-v1'; report_path=src/'report.json'; report=json.loads(report_path.read_text())
     require(report['status']=='complete' and report['validation_selected_head']==NAME,'Unexpected selected configuration')
     require(report['script_sha256']==sha(HERE/'modernbert-disclosure-mlp-tune.py') and report['baseline_script_sha256']==sha(HERE/'modernbert-disclosure-mlp.py'),'Training source mismatch')
@@ -79,10 +83,10 @@ def main():
     scaler=StandardScaler().fit(x[parts=='train']); raw=x[parts=='validation']
     require(torch.equal(transform(raw,scaler.mean_,scaler.scale_),data['validation'][0]),'Scaler replay mismatch')
     runs=report['variants'][NAME]['runs']; require([r['seed'] for r in runs]==list(B['SEEDS']),'Unexpected seeds')
-    require(not OUT.exists(),f'{OUT} already exists; refusing overwrite')
-    OUT.parent.mkdir(parents=True,exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='.deep-export-',dir=OUT.parent) as tmp:
-        stage=Path(tmp)/OUT.name; stage.mkdir()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='.deep-export-', dir=out.parent) as tmp:
+        stage = Path(tmp) / out.name
+        stage.mkdir()
         for original in runs:
             seed=original['seed']; m,r,s=T['fit'](data,seed,T['CONFIGS'][NAME],cfg['max_epochs'],cfg['patience'])
             with np.load(src/f'{NAME}-seed-{seed}-scores.npz',allow_pickle=False) as saved:
@@ -100,7 +104,7 @@ def main():
             B['atomic_json'](dest/'manifest.json',manifest)
             print(f'seed {seed}: {weights.stat().st_size/2**20:.3f} MiB | validation replay PASS | max diff={error:.3g}',flush=True)
         (stage/'README.md').write_text('# Frozen ModernBERT-large / Regularized Deep+ research heads\n\nFive validation-selected architecture reproductions, seeds 42–46. Pinned base encoder required; masked mean FP32 pooling, then saved scaler and Deep+ head in eval mode. Each seed reproduces its original validation scores and decisions before export. Historical test metrics are descriptive only. No genuine intake/outcome validation; not eligible for production. No raw records, per-row scores or base encoder weights included.\n',encoding='utf-8')
-        stage.rename(OUT)
-    print('Export complete:',OUT)
+        stage.rename(out)
+    print('Export complete:', out)
 
 if __name__=='__main__': main()
