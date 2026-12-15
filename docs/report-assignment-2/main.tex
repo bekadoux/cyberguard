@@ -1,0 +1,809 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=25mm]{geometry}
+\usepackage{booktabs,tabularx}
+\usepackage{graphicx}
+\usepackage{pdflscape}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\project}{https://github.com/bekadoux/cyberguard}
+\newcommand{\source}[2]{\href{\project/blob/b57e89e8281bd7247d6afa9288b847783f71556c/#1}{#2}}
+\newcommand{\fs}{F1\textsuperscript{*}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\graphicspath{{docs/bpmn/}{../bpmn/}}
+\setcounter{tocdepth}{1}
+\renewcommand{\arraystretch}{1.18}
+\definecolor{ink}{RGB}{41,74,98}
+\definecolor{light}{RGB}{162,191,202}
+\hypersetup{
+  pdftitle={CyberGuard: Predictive and Prescriptive Maintenance},
+  pdfauthor={CyberGuard project team},
+  pdfsubject={Assignment 2: data disclosure classification and incident response}
+}
+\title{\textbf{CyberGuard}\\[0.5em]\Large Predictive and Prescriptive Maintenance}
+\author{CyberGuard project team}
+\date{}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+An employee reports that a customer spreadsheet went to the wrong address.
+What should an analyst check immediately, and what should change after the
+investigation? We extend CyberGuard to address these questions through text
+classification and two stages of expert advice. We compare linear,
+probabilistic and neural classifiers on historical incident summaries from
+the VERIS Community Database. A regularized classifier on frozen ModernBERT
+representations achieved the highest mean validation score in the final study.
+Its historical test macro-F1 was 0.673 with equal class weights and 0.519
+at the observed class frequencies. The difference matters: only about one in
+seven predictions of possible but unconfirmed disclosure matched that label.
+The analyst interface therefore presents the historical prediction as an
+experiment. We demonstrate the response rules separately with controlled
+inputs and describe the evidence needed to connect them to live predictions.
+\end{abstract}
+{\small\tableofcontents}
+
+\clearpage
+\section{Incident reporting and the prediction task}
+
+CyberGuard gives an employee and the staff investigating a report a shared
+incident record. The original system supports assignment, communication,
+investigation and resolution. A staff member decides the category, severity
+and outcome. The second assignment adds a question that cuts across categories:
+could information have left the organisation?
+
+\subsection{Two decisions at different times}
+
+Consider a report that a customer spreadsheet went to an unintended recipient.
+The analyst can preserve the message and review sharing permissions immediately.
+Whether anyone accessed the file, what it contained and whether the same mistake
+could recur may become clear only later. A recommendation to review sharing
+defaults can remain useful even if the recipient never opened the file.
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lYY@{}}
+\toprule
+Point in time & Information available & Decision supported \\
+\midrule
+Submission & Original description and reported observations &
+Should the report enter disclosure screening? \\
+Triage & Model output, signals, potential impact and category &
+Which checks and containment options are proportionate? \\
+Investigation & Analyst's finding, personal data involvement and any weakness &
+Which notifications require review and which controls should change? \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{What the classifier learns}
+
+The VERIS Community Database (VCDB) records publicly documented incidents.
+We use the recorded confidentiality disclosure status as the target.
+\emph{Yes} means that the record reports disclosure. \emph{Potentially}
+means disclosure was possible but unconfirmed. Both can describe serious
+incidents. An explicit \emph{No} answers a different question and is excluded
+rather than merged with uncertainty.
+
+The predictive experiment asks whether a summary resembles records in one
+class more than the other. The prescriptive component asks which actions
+fit the available evidence, urgency and resource constraints. Keeping the two
+decisions separate lets us test a policy change without retraining a model.
+
+\subsection{Scope of the evidence}
+
+We report the integrated application at revision \code{b57e89e} and identify
+earlier team experiments separately. No verified pairs of original employee
+reports and later findings were available. Historical classification, model
+inference on a synthetic report and a successful rule test consequently
+answer three different evaluation questions.
+
+\clearpage
+\section{Exploratory analysis of the incident archive}
+
+We verified the checksum of the joined VCDB archive at revision
+\code{9fab77d0}. Of 11,097 records, two were exact duplicates and 63 belonged
+to conflicting records. Excluding them left 11,032 incidents. We kept one row
+per incident, even for multiple affected assets, and separated context from
+outcomes in two Parquet tables joined by incident ID.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=.72cm,y=.0019cm,font=\footnotesize]
+\foreach \n/\label in {0/0,500/500,1000/{1,000},1500/{1,500},2000/{2,000}}{
+  \draw[black!20] (0,\n) -- (18,\n);
+  \node[left] at (0,\n) {\label};
+}
+\foreach \n [count=\i from 0] in
+  {323,588,547,1276,1939,1010,921,843,600,344,333,312,118,8,764,49,306,751}{
+  \fill[ink] (\i+.14,0) rectangle (\i+.86,\n);
+  \ifnum\i=0 \node[rotate=55,anchor=east] at (.5,-45) {Before 2010};
+  \else \node[rotate=55,anchor=east] at (\i+.5,-45) {\the\numexpr2009+\i\relax};\fi
+}
+\end{tikzpicture}
+\caption{Incidents by recorded year. The first bar combines 1971--2009.
+Source: team aggregation of the prepared VCDB archive.}
+\end{figure}
+
+The archive peaks at 1,939 cases in 2013 but contains just eight in 2022.
+Coverage varies with public reporting and source selection, including targeted
+collection of healthcare cases. These counts describe the archive; a decline
+in the bars does not establish a decline in attacks.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=.00088cm,y=.58cm,font=\small]
+\foreach \name/\a/\b/\i in {Employee size/7998/3034/4,Targeting/1751/968/3,
+Disclosure/10098/224/2,Breach count/5566/0/1,Impact rating/242/5821/0}{
+  \node[left] at (0,\i) {\name};
+  \fill[black!10] (0,\i-.32) rectangle (11032,\i+.32);
+  \fill[light] (0,\i-.32) rectangle (\a+\b,\i+.32);
+  \fill[ink] (0,\i-.32) rectangle (\a,\i+.32);
+  \node[right] at (11032,\i) {\pgfmathparse{\a/110.32}\pgfmathprintnumber[fixed,precision=1]{\pgfmathresult}\%};
+}
+\end{tikzpicture}
+
+{\small\textcolor{ink}{\rule{1em}{1ex}} Recorded \qquad
+\textcolor{light}{\rule{1em}{1ex}} Unknown or not applicable \qquad
+\textcolor{black!10}{\rule{1em}{1ex}} Missing}
+\caption{Field coverage across all 11,032 incidents. Percentages give the
+recorded share. Explicit unknown values remain distinct from missing fields.}
+\end{figure}
+
+Disclosure has 10,098 recorded values, compared with only 242 for impact
+rating. Requiring a recorded impact would discard most incidents. We instead
+use narrative text for classification and treat potential impact as a separate
+triage input. A missing breach count never becomes a count of zero.
+
+\clearpage
+\section{From public records to evaluation cohorts}
+
+\subsection{Selecting usable narratives}
+
+We retained 7,922 \emph{Yes} and 2,091 \emph{Potentially} incidents, excluding
+85 explicit negatives, 224 unknowns and 710 missing labels. We then applied
+the text checks below. Removing every occurrence of a repeated normalized
+summary prevents a common template from appearing on both sides of a split.
+
+\begin{center}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Filter & Removed & Remaining \\
+\midrule
+Two eligible disclosure labels & 1,019 & 10,013 \\
+Nonempty summary & 516 & 9,497 \\
+Minimum length & 230 & 9,267 \\
+Maximum length & 2 & 9,265 \\
+Unique normalized text & 1,023 & 8,242 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Detecting information from the future}
+
+A historical description can contain findings unavailable at submission.
+We reviewed phrases of two to five words in training data. For example,
+``pleaded guilty'' occurred in 63 \emph{Yes} records and no \emph{Potentially}
+records. A legal outcome is a poor intake feature. Conversely, ``laptop
+stolen'' appeared in 40 \emph{Potentially} records and no \emph{Yes} records,
+but an employee could have observed it directly. We retained that phrase.
+
+Our targeted rules removed sentences about findings, verdicts, reviews,
+legal outcomes or recovery and cut explicit consequence clauses. The rules
+operate without the label. We compared original and masked text on the
+same retained IDs. A later reconstruction for ModernBERT removed fewer
+short texts, so its scores belong to a separate cohort.
+
+\begin{center}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Study & Through 2015 & 2016--2018 & From 2019 & Total \\
+\midrule
+Original summaries & 5,005 & 1,474 & 1,763 & 8,242 \\
+Matched masking study & 4,964 & 1,455 & 1,758 & 8,177 \\
+Final ModernBERT study & 4,995 & 1,472 & 1,760 & 8,227 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Training precedes validation, which precedes testing by incident year.
+IDs, years, campaign keys and outcomes are excluded from model features.
+No known campaign crossed the original boundaries, but most campaign keys
+are absent. Incident dates also need not equal publication dates. Neither
+the split nor masking guarantees independent, intake-time evidence.
+
+\clearpage
+\section{Predictive methods and evaluation}
+
+\subsection{Why accuracy gives the wrong incentive}
+
+The original test partition has 1,635 \emph{Yes} cases and only 128
+\emph{Potentially} cases. Predicting \emph{Yes} every time gives 92.74\%
+accuracy and misses the entire minority class. We first compared two
+classifiers using ordinary macro-F1, the mean of the two per-class F1 scores.
+Each per-class score is the harmonic mean of precision and recall.
+
+We represented summaries by character sequences of length three to five.
+Term frequency captures repetition within a document; inverse document
+frequency reduces the influence of ubiquitous sequences. The training
+partition alone defined the vocabulary and weights. We retained up to 30,000
+features seen in at least two training documents.
+
+\begin{itemize}
+\item \textbf{Logistic regression} learns one linear combination of features
+and maps it to a score with a sigmoid. Correlated sequences can contribute
+jointly to the decision.
+\item \textbf{Multinomial Naive Bayes} estimates feature frequencies for
+each class with additive smoothing. It combines evidence under a conditional
+independence assumption, even though neighbouring sequences overlap.
+\end{itemize}
+
+\begin{center}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Classifier & Val.\ F1 & Cutoff & Test accuracy & Test F1 & Minority recall \\
+\midrule
+Always Yes & --- & --- & 0.9274 & 0.4812 & 0.0000 \\
+Logistic regression & 0.6437 & 0.71 & 0.8123 & 0.5085 & 0.1797 \\
+Naive Bayes & 0.6166 & 0.91 & 0.8213 & 0.5387 & 0.2656 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Logistic regression won on validation. Naive Bayes recovered 34 minority
+cases on test versus 23 for logistic regression. Changing the winner after
+seeing these counts would turn the test set into a second validation set.
+
+\subsection{Equal-class evaluation in subsequent studies}
+
+For \fs{}, we weight each example in class $c$ by $N/(2n_c)$ within the
+partition of $N$ examples, then compute macro-F1 from the weighted counts.
+Each class contributes half the mass. Ordinary macro-F1 already averages
+two classes, but its precision terms still reflect observed frequencies.
+We report both metrics. ROC-AUC measures the ranking of opposite-class
+pairs across thresholds. None of these measures establishes calibration.
+
+We selected the \emph{Yes} cutoff by validation \fs{} on a grid from 0.01
+to 0.99 in steps of 0.01. Weighting training loss is a separate choice;
+Appendix~\ref{app:experiments} compares its effect.
+
+\clearpage
+\section{Encoder and classifier experiments}
+
+\subsection{Holding the incident set constant}
+
+We compared three frozen encoders on the same 8,177 incidents. A frozen
+encoder produces a text vector without updating its parameters. We averaged
+non-padding token states for ModernBERT and used the normalized classification
+token for BGE-M3. These are comparisons of complete representation methods,
+including tokenization and pooling.
+
+We standardized vectors using training statistics and fitted a multilayer
+perceptron (MLP) with 256 hidden units, GELU activation and two outputs.
+Each row below averages seeds 42--46 with uniform training weights and a
+512-token limit. Only the text changes within each pair.
+
+\begin{center}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Encoder & Text & Val.\ \fs{} & Test \fs{} & Test F1 & Test AUC \\
+\midrule
+ModernBERT-base & Original & 0.6880 & 0.6143 & 0.4625 & 0.6664 \\
+ & Masked & 0.6826 & 0.6028 & 0.4329 & 0.6537 \\
+ModernBERT-large & Original & 0.6811 & 0.6660 & 0.5005 & 0.7327 \\
+ & Masked & 0.6842 & 0.6613 & 0.5015 & 0.7223 \\
+BGE-M3 & Original & 0.7041 & 0.6876 & 0.4940 & 0.7477 \\
+ & Masked & 0.7068 & 0.6962 & 0.5175 & 0.7402 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Masking lowered test \fs{} for both ModernBERT encoders and raised it for
+BGE-M3. We retained the intervention because it removes information that
+would be unavailable when the employee reports an incident. An increase
+in score alone would be a poor criterion for deciding what text to remove.
+
+\subsection{Where extra computation helped}
+
+Only 28 of 1,758 test descriptions exceeded 512 BGE-M3 tokens. Increasing
+the limit to 1,024 raised validation \fs{} by 0.0011 but lowered historical
+test \fs{} by 0.0129. Extending it to 2,048 removed truncation without a
+consistent gain. We therefore kept 512 tokens as the reference budget.
+
+We fitted 13 classifier configurations across five seeds. The tuned Deep+
+head improved validation \fs{} from 0.7068 to 0.7147, while its test score
+fell from 0.6962 to 0.6832. A deeper head warranted evaluation on another
+encoder, but the simple head remained an important control.
+
+Low-rank adaptation (LoRA) learns a small update to selected attention
+projections while keeping the original weights fixed. Adapting four BGE-M3
+blocks at rank 16 raised test \fs{} from 0.6596 to 0.6857 against its own
+control. The control used a different training schedule from the frozen
+reference above.
+
+\clearpage
+\section{ModernBERT model selection}
+
+The final study used 8,227 summaries. Of these, 3,896 training cases,
+1,152 validation cases and 1,632 test cases were labelled \emph{Yes}.
+The share increased from 78.0\% in training to 92.7\% in testing. We
+compared two ways to adapt the 28-layer ModernBERT-large encoder.
+
+\subsection{Frozen features or trainable attention updates}
+
+The frozen models share a 1,024-dimensional representation. Deep+ replaces
+a single hidden layer with three layers of widths 512, 256 and 64.
+Regularization increases dropout from 0.2 to 0.4 and weight decay from
+0.01 to 0.1 while reducing the learning rate from 0.001 to 0.0003.
+
+For the paired comparison, we cached the first 24 layers and trained
+independent rank-16 updates to the query and value projections in the final
+four layers. This adds 262,144 trainable parameters. Rank zero disables
+the updates. Both arms share the same 256-unit head design, batches and
+seeds. We chose neural checkpoints by validation ROC-AUC and compared
+configurations by mean validation \fs{}.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Model & Seeds & Val.\ \fs{} & Test \fs{} $\pm$ SD & Test F1 & Test AUC \\
+\midrule
+Frozen base & 5 & 0.6790 & $0.6474\pm0.0253$ & 0.4759 & 0.7169 \\
+Deep+ & 5 & 0.6882 & $0.6547\pm0.0242$ & 0.5133 & 0.7133 \\
+Regularized Deep+ & 5 & \textbf{0.7042} & $0.6728\pm0.0101$ & 0.5194 & 0.7406 \\
+\midrule
+Rank-0 control & 3 & 0.6753 & $0.6588\pm0.0295$ & 0.4710 & 0.7351 \\
+LoRA rank 16 & 3 & 0.6888 & $0.6919\pm0.0132$ & 0.5173 & 0.7617 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The deviations measure variation across random seeds on the same data.
+They do not give confidence intervals for performance on future incidents.
+LoRA improved test \fs{} and AUC at all three paired seeds. It also reduced
+mean minority recall from 0.7318 to 0.7135. Better ranking did not improve
+every decision at the selected cutoffs.
+
+\subsection{Selection for the demonstration}
+
+We chose Regularized Deep+ by validation \fs{} and fixed seed 42 for the
+demonstration. The stronger LoRA test ranking is useful evidence for a
+future study, not a reason to change this selection. The chosen family
+recovered 65.78\% of \emph{Potentially} records on average, but only
+14.48\% of its predictions of that class matched the historical label.
+An analyst cannot safely dismiss a report on that basis. Differences in
+masking and retained IDs also prevent a direct ranking against the BGE-M3
+study.
+
+\clearpage
+\section{Immediate advice: risk, impact and cost}
+
+The Stage 1 rules in the Python worker take a scored intake result, a
+category suggestion, potential impact and reported signals. The rules
+produce advice with reasons. The following tables describe the scored
+path. The historical ModernBERT demonstration has no validated intake
+thresholds and returns before these rules run.
+
+\subsection{From score to priority}
+
+Let $s$ be the intake classifier score, $t$ its decision threshold and
+$h$ its higher threshold, where $0<t<h\leq1$. A score below $t$ gives
+R1 (possible), a score from $t$ up to but excluding $h$ gives R2 (likely),
+and a score at or above $h$ gives R3. Reported file encryption or
+unauthorized access raises the level once, capped at R3. R0 means no
+assigned risk. It must not be interpreted as evidence that the incident is safe.
+
+The worker rounds fractional potential impact upward and uses 2 when
+impact is missing. The matrix combines that impact with risk. Priority
+then determines the proposed response time and maximum cost.
+
+\begin{center}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \multicolumn{4}{c}{Potential impact} \\
+\cmidrule(l){2-5}
+Risk & 0 & 1 & 2 & 3 \\
+\midrule
+R3 & P2 & P1 & P1 & P1 \\
+R2 & P3 & P2 & P2 & P1 \\
+R1 & P4 & P3 & P3 & P2 \\
+\bottomrule
+\end{tabular}
+\qquad
+\begin{tabular}{@{}lll@{}}
+\toprule
+Priority & Target & Ceiling \\
+\midrule
+P1 & 1 hour & High \\
+P2 & 4 hours & Medium \\
+P3 & 1 working day & Low \\
+P4 & Queue order & Low \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Which measures survive the cost limit?}
+
+Evidence preservation (M06) and scope assessment (M07) apply to every
+scored case. Category and signals add specific containment options.
+P1 and P2 also call for internal escalation (M08). External assistance
+(M09) requires P1 and either file encryption or impact 3. The response
+targets guide the analyst; CyberGuard does not enforce them as deadlines.
+
+Consider two reports with the same malware suggestion, R1 risk and no
+escalating signals. With impact 1, the result is P3. The low ceiling
+excludes device isolation (M03), a medium-cost measure. At impact 3,
+priority becomes P2, allowing M03 and adding M08. The text prediction
+did not change; the potential harm changed the response.
+
+Each included measure carries a type, cost, estimated duration and reason.
+This lets the analyst check why a measure appears and whether its underlying
+assumptions still hold. Appendix~\ref{app:rules} lists all 18 measures.
+
+\clearpage
+\section{Investigation and preventive measures}
+
+Stage 2 uses the analyst's findings. It distinguishes a confirmed disclosure
+from an unconfirmed one and from a case where the evidence is still unclear.
+The analyst separately records personal data involvement as yes, no or
+unknown and whether the investigation exposed a real weakness.
+
+\subsection{How findings change the advice}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.28\linewidth}Y@{}}
+\toprule
+Finding & Advice generated by the Go service \\
+\midrule
+Confirmed, personal data involved &
+Review authority notification (M10), review contact with affected people
+at impact 2 or above (M11), inform management (M12), review the cause
+(M13) and add category-specific prevention. \\
+Confirmed, no personal data &
+Add M12 at P1 or P2. Retain M13 and category-specific prevention at
+every priority. \\
+Confirmed, personal data unknown &
+Include M10 for review, M12, M13 and category-specific prevention.
+Unknown involvement alone does not trigger M11. \\
+Not confirmed &
+Include M13. Add category-specific prevention only when the analyst found
+a weakness. \\
+Unclear &
+Include M13 and, unless personal data involvement is ruled out, M10 for
+precautionary review. Defer category-specific measures. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The service prefers the confirmed category. In its absence it uses a model
+suggestion only if the assessment was not rejected. Otherwise it falls back
+to \emph{other}. Follow-up work can require a longer investment, so the
+immediate cost ceiling no longer applies.
+
+\subsection{Returning to the spreadsheet report}
+
+Suppose a valid scored assessment exists, the category is data exposure
+and impact is 2. If the analyst confirms disclosure of personal data,
+the rule set returns M10, M11, M12, M13, M16 and M14. The last two address
+recurrence through sharing controls and staff training. If disclosure is
+not confirmed but a sharing weakness is found, the result becomes M13,
+M16 and M14. With neither confirmation nor a weakness, only M13 remains.
+
+These are worked examples of the decision rules. Notification measures
+prompt review by responsible staff under Articles 33 and 34 of the General
+Data Protection Regulation. The system neither determines a legal duty
+nor contacts an external party. Recording a finding does not resolve the
+incident or change its severity.
+
+\clearpage
+\section{Architecture, data and API boundaries}
+
+The employee submits the report through React. The Go API stores the
+incident in PostgreSQL and queues an assessment against an immutable
+snapshot. A later edit cannot silently replace the text behind the result.
+The identity database remains separate from incident and assessment data.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[font=\small,box/.style={draw,rounded corners=2pt,
+minimum width=3.7cm,minimum height=1.05cm,align=center},
+flow/.style={-{Stealth[length=2mm]},thick}]
+\node[box] (ui) at (0,0) {Employee\\submission};
+\node[box] (go) at (5,0) {Go API\\incident and job};
+\node[box] (db) at (10,0) {PostgreSQL\\snapshot and queue};
+\node[box] (worker) at (10,-2) {Python worker\\Kev screening};
+\node[box] (result) at (5,-2) {PostgreSQL\\assessment JSONB};
+\node[box] (model) at (10,-4) {Optional host service\\ModernBERT};
+\node[box] (api) at (0,-2) {FastAPI\\staff read};
+\node[box] (staff) at (0,-4) {Analyst\\assessment view};
+\draw[flow] (ui)--(go);
+\draw[flow] (go)--(db);
+\draw[flow] (db)--(worker);
+\draw[flow] (worker)--(result);
+\draw[flow] (result)--(api);
+\draw[flow] (api)--(staff);
+\draw[flow,Stealth-Stealth] (worker)--(model);
+\end{tikzpicture}
+\caption{Experimental assessment path. The queue and result boxes represent
+the same incident database. The analyst decision API is separate.}
+\end{figure}
+
+\subsection{Assessment reads}
+
+The worker runs the optional disclosure check alongside the existing Kev
+triage and Qwen brief. The demo sends eligible descriptions to a host
+service with one selected model. It uses CUDA with half precision when
+available or CPU with single precision. The worker stores the result in
+\code{assessment\_results.assessment}. The AI API serves the stored record
+at \code{GET /incidents/\{incident\_id\}/assessment}. Staff can manually
+refresh it. The employee view does not fetch model output.
+
+\subsection{A separate write for human findings}
+
+The Go route \code{/incidents/\{id\}/disclosure/\{job\_id\}} accepts
+\code{GET} for newest-first history and \code{POST} for a new revision.
+Only the assigned analyst or an administrator can write during investigation.
+The job must have a completed, non-fixture, valid scored Stage 1 result.
+An experimental prediction cannot satisfy that condition.
+
+The first request supplies expected revision zero. A stale revision yields
+HTTP 409. On success the server appends the finding and versioned advice
+in a transaction and returns HTTP 201. Incident migration 00011 adds
+\code{disclosure\_decisions}; 00012 records the job and revision in the
+incident action log without copying sensitive findings into it.
+
+\clearpage
+\section{Demonstration and verification}
+
+\subsection{Historical model in the analyst interface}
+
+The team ran an isolated eight-container installation with migrated databases,
+demo accounts and a host inference service. After enabling the optional
+ModernBERT configuration, a new synthetic account-access report produced
+the following result with real model weights.
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Property & Recorded value \\
+\midrule
+Encoder and head & ModernBERT-large, Regularized Deep+, seed 42 \\
+Historical \emph{Yes} score & 0.88747 \\
+Validation cutoff & 0.70 \\
+Historical class & Yes \\
+Operational result & Experimental, R0, no scored measures \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+In a separate browser case, an employee submitted ``Suspected customer
+data disclosure''. The analyst opened the completed assessment and saw the
+model, seed, historical class, cutoff and unassigned risk alongside Kev
+category scores and the Qwen draft. A demonstrator can repeat this sequence
+with a new synthetic incident and inspect model provenance in the assessment.
+The score above belongs to the account-access case, not the browser case.
+
+\subsection{Controlled rules and failure paths}
+
+A separate harness supplied invented scores to the Stage 1 implementation
+and exercised the PostgreSQL contract. These examples verify rule behaviour
+without treating a historical classifier as an approved intake model.
+
+\begin{center}
+\begin{tabular}{@{}lrcl@{}}
+\toprule
+Controlled case & Input & Risk / priority & Measure IDs \\
+\midrule
+Wrong recipient & 0.71 & R2 / P2 & M06 M07 M02 M08 \\
+Lost device & 0.42 & R1 / P3 & M06 M07 M04 \\
+Ransomware & 0.88 & R3 / P1 & M06 M07 M03 M08 M09 \\
+Cost limit & 0.42 & R1 / P4 & M06 M07 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+With the intake model absent, a spreadsheet report returned
+\code{model\_unavailable}. A separate unusable description returned
+\code{insufficient\_information}. Both retained ordinary triage and the
+brief. Skipping the module is distinct from finding no disclosure.
+
+The ModernBERT integration record reports 137 Python tests, Go HTTP tests,
+14 targeted frontend tests and TypeScript checks passing. Both model types
+ran through command-line inference. Only Deep+ was demonstrated through
+the browser. These checks do not establish an end-to-end progression from
+a ModernBERT score to a saved Stage 2 finding.
+
+\clearpage
+\section{Limitations and conclusions}
+
+\subsection{Where the current evidence ends}
+
+The model sees only reports that pass screening. On a development set of
+16 invented English and Slovak reports, the baseline gate admitted four of
+eight plausible exposures and none of eight ineligible cases. A more
+permissive setting admitted all eight exposures but also four ineligible
+cases. Changing the gate can therefore change the analyst's workload even
+when the downstream classifier stays fixed. The small synthetic sample
+cannot establish language-specific performance.
+
+Historical descriptions also differ from original reports in timing and
+language. A masked summary may still imply a finding or omit uncertainty.
+Repeated inspection of the historical test set limits its value as a final
+independent benchmark. Variation across training seeds cannot measure
+either source of bias.
+
+\subsection{What would support operational use?}
+
+First, pair authorized, de-identified submission snapshots with independently
+reviewed findings. Keep a later period untouched and group linked incidents
+before splitting. Second, evaluate screening and classification together,
+reporting skipped cases, calibration, minority precision and analyst workload
+by language. Agree on the cost of a missed case and of unnecessary escalation
+before setting the two intake thresholds. Finally, verify a complete scored
+case through the analyst workflow, including revision conflicts, access
+control, persistence and recovery from service outages.
+
+\subsection{Conclusion}
+
+The most useful result is the difference between recovering likely historical
+labels and recommending a response. Regularized Deep+ led validation in the
+final study, while low-rank updates consistently improved their paired
+control. Neither result establishes the likelihood of harm in a new employee
+report. CyberGuard can show the experimental prediction, explain how risk
+and impact would constrain immediate measures, and preserve a separate
+history of eligible analyst decisions. The remaining validation task is to
+connect these capabilities using evidence collected at submission time.
+
+\subsection*{Sources and further reading}
+{\small
+\noindent\href{https://github.com/vz-risk/VCDB/tree/9fab77d0493d542b4544bc2526341389d9e19f74}{VERIS Community Database},
+revision \code{9fab77d0}, \href{https://creativecommons.org/licenses/by-sa/4.0/}{CC BY-SA 4.0}.
+Figures and cohort counts are team aggregations. See the
+\source{docs/vcdb-data.md}{VCDB preparation notes}.\\[3pt]
+\href{https://arxiv.org/abs/2402.03216}{Chen et al., BGE M3-Embedding (2024)};
+\href{https://arxiv.org/abs/2412.13663}{Warner et al., ModernBERT (2024)};
+\href{https://arxiv.org/abs/2106.09685}{Hu et al., LoRA (2021)}.\\[3pt]
+CyberGuard project team:
+\source{docs/disclosure-ai-implementation.md}{baseline and integration evidence},
+\source{docs/disclosure-modernbert-handoff.md}{ModernBERT evaluation},
+\source{docs/prescriptive-measures.md}{expert rules} and
+\source{docs/disclosure-modernbert-demo.md}{demo guide}.
+\href{https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng}{Regulation (EU) 2016/679}, Arts.\ 33--34.
+}
+
+\clearpage
+\appendix
+\section{Additional experimental results}\label{app:experiments}
+
+\subsection{Training weights and decision thresholds}
+
+On the original 8,242 summaries, we repeated the character TF-IDF study
+with validation \fs{} as the selection criterion. Inverse-frequency training
+weights were 0.64068 for \emph{Yes} and 2.27707 for \emph{Potentially}.
+Uniform weights give each training record equal influence. Both variants
+use equal-class weighting for the starred evaluation columns.
+
+\begin{center}
+\small
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Method & Loss weights & Cutoff & Val.\ \fs{} & Test \fs{} & Test F1 & AUC \\
+\midrule
+Logistic & Uniform & 0.80 & 0.6646 & 0.5307 & 0.4249 & 0.5526 \\
+Logistic & Inverse & 0.57 & 0.6715 & 0.5269 & 0.4375 & 0.5553 \\
+Naive Bayes & Uniform & 0.95 & 0.6405 & 0.5789 & 0.5064 & 0.6258 \\
+Naive Bayes & Inverse & 0.57 & 0.6498 & 0.4747 & 0.3736 & 0.4751 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Both weighted variants improved validation \fs{} but lost ground on test.
+The effect was particularly pronounced for Naive Bayes. The changed cutoffs
+also show why a threshold learned for one classifier cannot be transferred
+to another on the strength of the model name alone.
+
+\subsection{Paired ModernBERT runs}
+
+\begin{center}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Validation \fs{}} & \multicolumn{2}{c}{Test \fs{}} &
+\multicolumn{2}{c}{Test ROC-AUC} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Seed & Control & LoRA & Control & LoRA & Control & LoRA \\
+\midrule
+42 & 0.6661 & 0.6786 & 0.6599 & 0.6948 & 0.7301 & 0.7689 \\
+43 & 0.6856 & 0.6915 & 0.6877 & 0.7033 & 0.7676 & 0.7770 \\
+44 & 0.6744 & 0.6964 & 0.6287 & 0.6775 & 0.7077 & 0.7392 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The paired runs used AdamW, rank 16, scaling parameter 32, adapter learning
+rate 0.0002, head learning rate 0.001 and weight decay 0.01. Microbatches
+of eight accumulated to 64 samples except at the end of an epoch. Training
+ran for at most three epochs. The frozen heads instead used up to 50 epochs
+with patience five and seeds 42--46.
+
+\subsection{Provenance}
+
+The earlier weighting and BGE-M3 results come from the team's local
+experiment record \code{59863a6}, with code through \code{be342fd}.
+Those runs are distinct from the eleven exported ModernBERT bundles:
+five regularized heads, three controls and three adapters. The encoder
+revision begins \code{45bb4654}. Each bundle includes a manifest with
+its own threshold and weights checksum. The base encoder is supplied
+separately.
+
+\clearpage
+\section{Measure catalogue and process guide}\label{app:rules}
+
+The identifier connects a recommendation to the rule that selected it.
+Stage 1 returns details and reasons. Stage 2 saves identifiers together
+with the rule version. Costs describe relative effort and disruption.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}llYl@{}}
+\toprule
+ID & Type & Recommended action for review & Cost \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Stage 1: immediate response}} \\
+M01 & Containment & Reset affected credentials and end sessions. & Low \\
+M02 & Containment & Revoke links, remove public data or request deletion. & Low \\
+M03 & Containment & Isolate the affected device from the network. & Medium \\
+M04 & Containment & Consider remote lock or wipe of a lost device. & Low \\
+M05 & Containment & Block the sender and link domain. & Low \\
+M06 & Investigation & Preserve logs, messages and timestamps. & Low \\
+M07 & Investigation & Establish scope, recipients and timeline. & Low \\
+M08 & Notification & Alert the security manager or administrator. & Low \\
+M09 & Escalation & Engage an external forensic provider. & High \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Stage 2: investigation follow-up}} \\
+M10 & Notification & Review supervisory authority notification. & Low \\
+M11 & Notification & Review communication to affected people. & Medium \\
+M12 & Notification & Inform management. & Low \\
+M13 & Prevention & Review root cause and lessons learned. & Medium \\
+M14 & Prevention & Provide targeted staff training. & Medium \\
+M15 & Prevention & Require multi-factor authentication. & Medium \\
+M16 & Prevention & Tighten sharing or data loss prevention rules. & Medium \\
+M17 & Prevention & Harden systems, review access and backups. & Medium \\
+M18 & Prevention & Enforce disk encryption and device management. & High \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Reading the process model}
+
+The BPMN diagram on the following page shows the intended workflow in
+the original Slovak notation. Read each strip left to right. The employee
+submits a report, the system assesses whether scoring is appropriate and
+the analyst reviews the case. A skipped assessment leaves ordinary triage
+available. On the scored branch, investigation can lead to notification
+review and preventive work before closure.
+
+The diagram expresses the domain process rather than a recording of the
+browser demonstration. In the experimental configuration the historical
+prediction remains advisory and does not enter the scored branch.
+
+\clearpage
+\begin{landscape}
+\section{Disclosure workflow (BPMN)}
+\centering
+% The original is 6042 by 987 pixels. Overlap the two views at the handoff.
+\includegraphics[width=.87\linewidth,trim=0 0 2800 0,clip]{Predikcia.png}
+
+\medskip
+{\small 1. Submission, screening, immediate measures and analyst review.}
+
+\medskip
+\includegraphics[width=.87\linewidth,trim=2800 0 0 0,clip]{Predikcia.png}
+
+\medskip
+{\small 2. Investigation, follow-up, preventive work and closure. The central steps overlap.}
+\end{landscape}
+\end{document}
