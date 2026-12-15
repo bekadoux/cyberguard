@@ -1,0 +1,138 @@
+{
+  "format": "cyberguard-research-deep-plus-v1",
+  "production_eligible": false,
+  "verified_intake_pairs": 0,
+  "historical_test_independent": false,
+  "model": "answerdotai/ModernBERT-large",
+  "revision": "45bb4654a4d5aaff24dd11d4781fa46d39bf8c13",
+  "embedding_metadata": {
+    "version": "frozen-sdpa-fp16-v1",
+    "csv_sha256": "2cfa2480e3c82f87b86e2f7a478a81d04f61a4c4c64f58a4640c78847373099e",
+    "rows": 8227,
+    "width": 1024,
+    "model": "answerdotai/ModernBERT-large",
+    "revision": "45bb4654a4d5aaff24dd11d4781fa46d39bf8c13",
+    "text_column": "masked_text",
+    "max_length": 512,
+    "batch_size": 1,
+    "padding": "dynamic_multiple_8",
+    "pooling": "masked_mean_fp32",
+    "order": "csv_row_order",
+    "processing_order": "length_then_csv_index",
+    "torch": "2.8.0+cu128",
+    "transformers": "4.57.6",
+    "gpu": "NVIDIA GeForce GTX 1650",
+    "production_eligible": false
+  },
+  "labels": [
+    "Potentially",
+    "Yes"
+  ],
+  "head_config": {
+    "dropout": 0.4,
+    "lr": 0.0003,
+    "weight_decay": 0.1
+  },
+  "hidden": [
+    512,
+    256,
+    64
+  ],
+  "activation": "GELU",
+  "seed": 42,
+  "best_epoch": 6,
+  "threshold_yes": 0.7,
+  "scaler": "FP64 stored mean and scale cast to FP32 before subtract and divide, fitted only on Train",
+  "validation": {
+    "threshold_yes": 0.7,
+    "f1_equal_class": 0.6995929881377764,
+    "f1_macro": 0.6602452804189058,
+    "accuracy": 0.7269021739130435,
+    "balanced_accuracy": 0.7002604166666666,
+    "roc_auc": 0.7649088541666667,
+    "potentially_average_precision": 0.5107928578337132,
+    "potentially_precision": 0.418,
+    "potentially_recall": 0.653125,
+    "yes_precision": 0.8858024691358025,
+    "yes_recall": 0.7473958333333334,
+    "brier": 0.14689555764198303,
+    "confusion_matrix": [
+      [
+        209,
+        111
+      ],
+      [
+        291,
+        861
+      ]
+    ]
+  },
+  "historical_test": {
+    "threshold_yes": 0.7,
+    "f1_equal_class": 0.6772690309158642,
+    "f1_macro": 0.5352733280100159,
+    "accuracy": 0.7164772727272727,
+    "balanced_accuracy": 0.6779258578431373,
+    "roc_auc": 0.7475729549632353,
+    "potentially_average_precision": 0.2437688036111574,
+    "potentially_precision": 0.15196998123827393,
+    "potentially_recall": 0.6328125,
+    "yes_precision": 0.9616951915240424,
+    "yes_recall": 0.7230392156862745,
+    "brier": 0.10616616159677505,
+    "confusion_matrix": [
+      [
+        81,
+        47
+      ],
+      [
+        452,
+        1180
+      ]
+    ]
+  },
+  "validation_replay_max_abs_diff": 0.0,
+  "weights_sha256": "1f9b6494d3f65ae3ac3f3c8f85acfd7a5acdcb93eb65652949b4c153e704ec87",
+  "source_report_sha256": "c7f010e09451e7711f386b6c1ade2cda59663d8dd97b0fc40c4e2b043b7007ea",
+  "provenance": {
+    "csv_sha256": "2cfa2480e3c82f87b86e2f7a478a81d04f61a4c4c64f58a4640c78847373099e",
+    "embeddings_sha256": "7dda52bdb23f4a7ed2ae7e8ae3476a34b372f5d7dd3fee2ffb78aba6188fca10",
+    "embedding_metadata": {
+      "version": "frozen-sdpa-fp16-v1",
+      "csv_sha256": "2cfa2480e3c82f87b86e2f7a478a81d04f61a4c4c64f58a4640c78847373099e",
+      "rows": 8227,
+      "width": 1024,
+      "model": "answerdotai/ModernBERT-large",
+      "revision": "45bb4654a4d5aaff24dd11d4781fa46d39bf8c13",
+      "text_column": "masked_text",
+      "max_length": 512,
+      "batch_size": 1,
+      "padding": "dynamic_multiple_8",
+      "pooling": "masked_mean_fp32",
+      "order": "csv_row_order",
+      "processing_order": "length_then_csv_index",
+      "torch": "2.8.0+cu128",
+      "transformers": "4.57.6",
+      "gpu": "NVIDIA GeForce GTX 1650",
+      "production_eligible": false
+    },
+    "split_counts_potentially_yes": {
+      "train": [
+        1099,
+        3896
+      ],
+      "validation": [
+        320,
+        1152
+      ],
+      "test": [
+        128,
+        1632
+      ]
+    },
+    "label_order": [
+      "Potentially",
+      "Yes"
+    ]
+  }
+}

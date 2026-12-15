@@ -1,0 +1,17 @@
+# Local synthetic-data demo ONLY. Combine after compose.ai.yaml (and full if used).
+# Do not combine with compose.disclosure.yaml or deploy this to the production VM.
+# The CPU or CUDA model runs on the host's private Docker bridge address; see the runbook.
+services:
+  ai-worker:
+    environment:
+      AI_DISCLOSURE_ENABLED: 'true'
+      AI_DISCLOSURE_BACKEND: modernbert
+      AI_DISCLOSURE_RESEARCH_URL: ${AI_DISCLOSURE_RESEARCH_URL:?Set local bridge inference URL}
+      AI_DISCLOSURE_RESEARCH_VARIANT: ${AI_DISCLOSURE_RESEARCH_VARIANT:-deep-plus}
+      AI_DISCLOSURE_RESEARCH_SEED: ${AI_DISCLOSURE_RESEARCH_SEED:-42}
+      AI_DISCLOSURE_RESEARCH_TOKEN_FILE: /run/secrets/disclosure_research_token
+    secrets:
+      - disclosure_research_token
+secrets:
+  disclosure_research_token:
+    file: ${AI_DISCLOSURE_RESEARCH_TOKEN_HOST_FILE:?Set dedicated local research secret path}

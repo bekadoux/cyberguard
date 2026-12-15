@@ -1,0 +1,144 @@
+{
+  "format": "cyberguard-research-qv-v1",
+  "production_eligible": false,
+  "verified_intake_pairs": 0,
+  "model": "answerdotai/ModernBERT-large",
+  "revision": "45bb4654a4d5aaff24dd11d4781fa46d39bf8c13",
+  "base_dtype": "float16",
+  "max_length": 512,
+  "padding": "right_multiple_8",
+  "attention": "sdpa",
+  "reference_compile": false,
+  "pool": "masked_mean_fp32",
+  "input": "historical masked_text; not validated on genuine intake",
+  "labels": [
+    "Potentially",
+    "Yes"
+  ],
+  "head": "Dropout(0.2), Linear(1024,256), GELU, Dropout(0.2), Linear(256,2); eval mode for inference",
+  "scaler": "(pooled_fp32 - scaler.mean) / scaler.scale; fitted on frozen Train only",
+  "adapter": "custom independent FP32 Q and V updates; not a standard PEFT checkpoint",
+  "config": {
+    "protocol": "paired-cached-tail-fp16-v1",
+    "rank": 16,
+    "alpha": 32,
+    "blocks": 4,
+    "seed": 43,
+    "microbatch": 8,
+    "accumulation": 8,
+    "effective_batch": 64,
+    "max_epochs": 3,
+    "patience": 2,
+    "initial_scale": 128.0,
+    "head_lr": 0.001,
+    "adapter_lr": 0.0002,
+    "weight_decay": 0.01,
+    "dropout": 0.2,
+    "train_weights": "uniform",
+    "checkpoint": "validation ROC-AUC",
+    "threshold": "validation F1*",
+    "scaler": "frozen embeddings, train only",
+    "torch": "2.8.0+cu128",
+    "transformers": "4.57.6",
+    "training_script_sha256": "0f6c5433198549dc2698be4c6ed01f0ea25ffaa1358a8c7182a9cc502c421a75",
+    "adapter_script_sha256": "d2297119b878b7581c88a1c8bc21f2bcb6851b34355500b43be167ee41758a48",
+    "mlp_script_sha256": "20661cdd0d432b43631de927389a40d61f6658fb87ab129b8fc93bc88f0ba7b6"
+  },
+  "best_epoch": 1,
+  "validation": {
+    "threshold_yes": 0.72,
+    "f1_equal_class": 0.6915165206581103,
+    "f1_macro": 0.6547219668786579,
+    "accuracy": 0.7235054347826086,
+    "balanced_accuracy": 0.6924479166666666,
+    "roc_auc": 0.7513563368055556,
+    "potentially_average_precision": 0.49397938225922977,
+    "potentially_precision": 0.4121212121212121,
+    "potentially_recall": 0.6375,
+    "yes_precision": 0.8812691914022518,
+    "yes_recall": 0.7473958333333334,
+    "brier": 0.14758837223052979,
+    "confusion_matrix": [
+      [
+        204,
+        116
+      ],
+      [
+        291,
+        861
+      ]
+    ]
+  },
+  "historical_test_independent": false,
+  "test_evaluated": false,
+  "weights_sha256": "a700318e52a83f509c6a8f130b60f56ec1e141e0a86095ae27ca4050c1c3b781",
+  "bytes": 2110440,
+  "provenance": {
+    "prefix_metadata": {
+      "version": "modernbert-prefix-cache-v1",
+      "csv_sha256": "2cfa2480e3c82f87b86e2f7a478a81d04f61a4c4c64f58a4640c78847373099e",
+      "model": "answerdotai/ModernBERT-large",
+      "revision": "45bb4654a4d5aaff24dd11d4781fa46d39bf8c13",
+      "cut": 24,
+      "width": 1024,
+      "rows": 8227,
+      "max_length": 512,
+      "text_column": "masked_text",
+      "dtype": "float16",
+      "padding": "right_multiple_8",
+      "mask": "reconstructed_from_true_token_lengths",
+      "layout": "csv_row_order_packed_tokens",
+      "processing_order": "token_length_then_csv_index",
+      "batch_size": 1,
+      "attention": "sdpa",
+      "torch": "2.8.0+cu128",
+      "transformers": "4.57.6",
+      "gpu": "NVIDIA GeForce GTX 1650",
+      "pilot_sha256": "8ca85acce7374f1e60ae2c90c0f0cbd0761f802c2e05fa503d898210e835a539",
+      "production_eligible": false
+    },
+    "states_sha256": "6196bcdefba54be049f3fc1f17523ec9e8c231b7da31f3d6f829308bce1c2bf8",
+    "layout_sha256": "3b33c9930514ab47ec94489c726ace9aed4d5cec884c26d3632a5a907a57cf09",
+    "frozen_embeddings": {
+      "csv_sha256": "2cfa2480e3c82f87b86e2f7a478a81d04f61a4c4c64f58a4640c78847373099e",
+      "embeddings_sha256": "7dda52bdb23f4a7ed2ae7e8ae3476a34b372f5d7dd3fee2ffb78aba6188fca10",
+      "embedding_metadata": {
+        "version": "frozen-sdpa-fp16-v1",
+        "csv_sha256": "2cfa2480e3c82f87b86e2f7a478a81d04f61a4c4c64f58a4640c78847373099e",
+        "rows": 8227,
+        "width": 1024,
+        "model": "answerdotai/ModernBERT-large",
+        "revision": "45bb4654a4d5aaff24dd11d4781fa46d39bf8c13",
+        "text_column": "masked_text",
+        "max_length": 512,
+        "batch_size": 1,
+        "padding": "dynamic_multiple_8",
+        "pooling": "masked_mean_fp32",
+        "order": "csv_row_order",
+        "processing_order": "length_then_csv_index",
+        "torch": "2.8.0+cu128",
+        "transformers": "4.57.6",
+        "gpu": "NVIDIA GeForce GTX 1650",
+        "production_eligible": false
+      },
+      "split_counts_potentially_yes": {
+        "train": [
+          1099,
+          3896
+        ],
+        "validation": [
+          320,
+          1152
+        ],
+        "test": [
+          128,
+          1632
+        ]
+      },
+      "label_order": [
+        "Potentially",
+        "Yes"
+      ]
+    }
+  }
+}

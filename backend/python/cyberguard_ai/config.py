@@ -1,6 +1,7 @@
+import ipaddress
 import os
 import ssl
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -38,6 +39,11 @@ class Settings:
     disclosure_model_path: str = ""
     disclosure_gate_threshold: float = 0.5
     disclosure_signal_threshold: float = 0.7
+    disclosure_research_url: str = ""  # Optional internal research service.
+    disclosure_backend: str = 'legacy'  # 'modernbert' is local demo only.
+    disclosure_research_variant: str = 'deep-plus'
+    disclosure_research_seed: int = 42
+    disclosure_research_token: str = field(default='', repr=False)
 
     def http_verify(self) -> ssl.SSLContext | bool:
         """Use explicit private-CA trust without enabling environment proxies."""
@@ -75,6 +81,11 @@ class Settings:
             disclosure_model_path=os.environ.get('AI_DISCLOSURE_MODEL_PATH', ''),
             disclosure_gate_threshold=float(os.environ.get('AI_DISCLOSURE_GATE_THRESHOLD', '0.5')),
             disclosure_signal_threshold=float(os.environ.get('AI_DISCLOSURE_SIGNAL_THRESHOLD', '0.7')),
+            disclosure_research_url=os.environ.get('AI_DISCLOSURE_RESEARCH_URL', '').rstrip('/'),
+            disclosure_backend=os.environ.get('AI_DISCLOSURE_BACKEND', 'legacy'),
+            disclosure_research_variant=os.environ.get('AI_DISCLOSURE_RESEARCH_VARIANT', 'deep-plus'),
+            disclosure_research_seed=int(os.environ.get('AI_DISCLOSURE_RESEARCH_SEED', '42')),
+            disclosure_research_token=secret('AI_DISCLOSURE_RESEARCH_TOKEN'),
         )
         if not result.database_url or not result.internal_token:
             raise ValueError('AI_DATABASE_URL and AI_INTERNAL_TOKEN required')
@@ -84,9 +95,28 @@ class Settings:
             raise ValueError('Invalid timeout')
         if not all(0 < x <= 1 for x in (result.disclosure_gate_threshold, result.disclosure_signal_threshold)):
             raise ValueError("Invalid disclosure gate/signal threshold")
+        if result.disclosure_backend not in ('legacy', 'modernbert'):
+            raise ValueError('Invalid AI_DISCLOSURE_BACKEND')
+        if result.disclosure_research_variant not in ('deep-plus', 'lora'):
+            raise ValueError('Invalid AI_DISCLOSURE_RESEARCH_VARIANT')
+        if result.disclosure_research_seed not in range(42, 47 if result.disclosure_research_variant == 'deep-plus' else 45):
+            raise ValueError('Invalid AI_DISCLOSURE_RESEARCH_SEED')
+        if result.disclosure_backend == 'modernbert' or result.disclosure_research_url:
+            result.validate_research()
         if result.require_tls:
             result.validate_tls()
         return result
+
+    def validate_research(self) -> None:
+        """Both shadow and active inference send the original description."""
+        if (
+            not self.disclosure_enabled
+            or self.mode != 'models'
+            or self.require_tls
+            or not local_research_url(self.disclosure_research_url)
+            or not valid_research_token(self.disclosure_research_token)
+        ):
+            raise ValueError('Research requires local demo mode, URL and research token')
 
     def validate_tls(self) -> None:
         """Reject insecure cross-host settings without disclosing connection strings."""
@@ -105,7 +135,7 @@ class Settings:
             raise ValueError('AI_GO_URL must be an HTTPS origin')
         try:
             connection = conninfo_to_dict(self.database_url)
-        except Exception:
+        except Exception:  # noqa: BLE001 - Never expose connection strings in parser errors.
             raise ValueError('Invalid AI_DATABASE_URL') from None
         root_cert = connection.get('sslrootcert')
         if connection.get('sslmode') != 'verify-full' or not isinstance(root_cert, str):
@@ -128,3 +158,23 @@ def boolean_setting(name: str) -> bool:
     if value not in ('true', 'false'):
         raise ValueError(f'{name} must be true or false')
     return value == 'true'
+
+
+def valid_research_token(value: str) -> bool:
+    # Separate local-demo secret; never reuse worker/database credentials.
+    return 32 <= len(value) <= 128 and value.isascii() and all(c.isalnum() or c in '-_' for c in value)
+
+
+def local_research_url(value: str) -> bool:
+    """Only a literal loopback or RFC1918 IPv4 origin for a local research demo."""
+    try:
+        origin = urlsplit(value)
+        ip = ipaddress.IPv4Address(origin.hostname or '')
+        if not origin.port or value != f'http://{ip}:{origin.port}':
+            return False
+        return any(
+            ip in ipaddress.IPv4Network(net)
+            for net in ('127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')
+        )
+    except ValueError:
+        return False

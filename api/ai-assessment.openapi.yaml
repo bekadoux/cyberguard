@@ -88,7 +88,7 @@ components:
       properties:
         schema_version: {const: '1.0'}
         stage: {const: 1}
-        label: {enum: [likely, possible, not_scored]}
+        label: {enum: [likely, possible, not_scored, experimental]}
         risk_level: {enum: [R0, R1, R2, R3]}
         measures:
           type: array
@@ -112,6 +112,31 @@ components:
             reason: {enum: [attention, outside_scope, insufficient_information, model_unavailable]}
             risk_level: {const: R0}
             measures: {maxItems: 0}
+        - required: [research_only, production_eligible, verified_intake_pairs, model, revision, format, seed, rank, weights_sha256, yes_score, historical_validation_threshold, experimental_label]
+          properties:
+            label: {const: experimental}
+            risk_level: {const: R0, description: Risk not assigned}
+            measures: {maxItems: 0}
+            research_only: {const: true}
+            production_eligible: {const: false}
+            verified_intake_pairs: {const: 0}
+            model: {const: 'answerdotai/ModernBERT-large'}
+            revision: {const: '45bb4654a4d5aaff24dd11d4781fa46d39bf8c13'}
+            format: {enum: [cyberguard-research-deep-plus-v1, cyberguard-research-qv-v1]}
+            seed: {type: integer, minimum: 42, maximum: 46}
+            rank: {enum: [0, 16]}
+            weights_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+            yes_score: {type: number, minimum: 0, maximum: 1, description: Uncalibrated historical-class score}
+            historical_validation_threshold: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 1}
+            experimental_label: {enum: ['Yes', 'Potentially'], description: Historical class; not a verified outcome}
+          oneOf:
+            - properties:
+                format: {const: cyberguard-research-deep-plus-v1}
+                rank: {const: 0}
+            - properties:
+                format: {const: cyberguard-research-qv-v1}
+                seed: {maximum: 44}
+          description: Deep+ requires rank 0; Q/V requires seed 42–44. Label is determined by the saved threshold. No risk or priority is assigned.
         - required: [model_version, score, credentials_entered, priority, rules_version, cost_ceiling, response_target]
           properties:
             label: {enum: [likely, possible]}

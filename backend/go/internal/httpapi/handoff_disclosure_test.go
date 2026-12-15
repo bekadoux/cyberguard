@@ -87,6 +87,13 @@ func TestDisclosureRuleInputs(t *testing.T) {
 	}
 }
 
+func TestExperimentalDisclosureCannotEnterScoredRules(t *testing.T) {
+	const raw = `{"disclosure":{"schema_version":"1.0","stage":1,"label":"experimental","risk_level":"R0","measures":[],"research_only":true,"yes_score":0.95},"potential_impact":3,"suggested_category":"malware"}`
+	if _, ok := disclosureRuleInputs([]byte(raw), nil); ok {
+		t.Fatal("experimental prediction must not enable scored disclosure rules")
+	}
+}
+
 func TestDisclosureFollowUp(t *testing.T) {
 	for _, tt := range []struct {
 		outcome, personal, category, priority string

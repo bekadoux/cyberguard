@@ -113,3 +113,116 @@ describe('Kev recommendation threshold at 50%', () => {
     expect(screen.getByText(/not a recommendation/)).toBeVisible();
   });
 });
+
+const experimental = {
+  schema_version: '1.0',
+  stage: 1,
+  label: 'experimental',
+  risk_level: 'R0',
+  measures: [],
+  research_only: true,
+  production_eligible: false,
+  verified_intake_pairs: 0,
+  format: 'cyberguard-research-deep-plus-v1',
+  model: 'answerdotai/ModernBERT-large',
+  revision: '45bb4654a4d5aaff24dd11d4781fa46d39bf8c13',
+  weights_sha256: 'a'.repeat(64),
+  seed: 42,
+  rank: 0,
+  yes_score: 0.85,
+  historical_validation_threshold: 0.7,
+  experimental_label: 'Yes',
+};
+
+function withDisclosure(disclosure: unknown) {
+  return {
+    ...completedAssessment,
+    result: {
+      ...completedAssessment.result,
+      assessment: { ...completedAssessment.result.assessment, disclosure },
+    },
+  };
+}
+
+describe('active ModernBERT disclosure', () => {
+  it.each([
+    [experimental, 'ModernBERT-large + Regularized Deep+ · seed 42'],
+    [
+      { ...experimental, format: 'cyberguard-research-qv-v1', rank: 16 },
+      'ModernBERT-large + LoRA rank 16 · seed 42',
+    ],
+  ] as const)(
+    'shows persisted model identity, score and advisory restriction',
+    (prediction, name) => {
+      render(
+        <AssessmentFindings
+          data={parseAssessment(withDisclosure(prediction), first.id)}
+          version="experimental"
+          incident={incident}
+          onChanged={vi.fn()}
+        />,
+      );
+      const section = screen.getByRole('region', { name: 'Data disclosure assessment' });
+      expect(within(section).getByText(name)).toBeVisible();
+      expect(within(section).getByText('Yes')).toBeVisible();
+      expect(within(section).getByText('0.8500')).toBeVisible();
+      expect(
+        within(section).getByText('Experimental — analyst review required'),
+      ).toBeVisible();
+      expect(
+        within(section).getByText('Not assigned — no validated risk thresholds'),
+      ).toBeVisible();
+    },
+  );
+
+  it('keeps a below-threshold score visibly below the cutoff', () => {
+    const prediction = {
+      ...experimental,
+      yes_score: 0.69999,
+      experimental_label: 'Potentially',
+    };
+    render(
+      <AssessmentFindings
+        data={parseAssessment(withDisclosure(prediction), first.id)}
+        version="boundary"
+        incident={incident}
+        onChanged={vi.fn()}
+      />,
+    );
+    const section = within(
+      screen.getByRole('region', { name: 'Data disclosure assessment' }),
+    );
+    expect(section.getByText('Potentially')).toBeVisible();
+    expect(section.getByText('0.69999')).toBeVisible();
+    expect(section.getByText('0.7')).toBeVisible();
+  });
+
+  it.each([
+    { experimental_label: 'Potentially' },
+    { rank: 16 },
+    { risk_level: 'R3' },
+    { weights_sha256: 'invalid' },
+    { production_eligible: true },
+    { format: 'cyberguard-research-qv-v1', rank: 16, seed: 46 },
+  ])('rejects invalid experimental metadata', (change) => {
+    expect(() =>
+      parseAssessment(withDisclosure({ ...experimental, ...change }), first.id),
+    ).toThrow();
+  });
+
+  it('shows abstention without inventing a prediction', () => {
+    render(
+      <AssessmentFindings
+        data={parseAssessment(
+          withDisclosure({ label: 'not_scored', reason: 'outside_scope' }),
+          first.id,
+        )}
+        version="skipped"
+        incident={incident}
+        onChanged={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/outside disclosure screening scope/)).toBeVisible();
+    expect(screen.queryByText('Predicted historical class')).not.toBeInTheDocument();
+  });
+});

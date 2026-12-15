@@ -19,13 +19,21 @@ type Props = {
 type ToggleState = { assessment: string; expanded: boolean } | null;
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
 
+function disclosureScore(score: number, threshold: number) {
+  const rounded = score.toFixed(4);
+  // Keep the saved precision when rounding would change the threshold comparison.
+  return Math.sign(Number(rounded) - threshold) === Math.sign(score - threshold)
+    ? rounded
+    : String(score);
+}
+
 /** Renders persisted, unconfirmed model output. Never patches human-owned fields. */
 export function AssessmentFindings({ data, version, incident, onChanged }: Props) {
   const [chartToggle, setChartToggle] = useState<ToggleState>(null);
   const [briefToggle, setBriefToggle] = useState<ToggleState>(null);
   if (!data.result) return null;
   const result = data.result;
-  const { triage, brief } = result.assessment;
+  const { triage, brief, disclosure } = result.assessment;
   const assessmentKey = `${data.job.id}/${result.created_at}`;
   const categoryScores = Object.entries(triage.category_probabilities).sort(
     (a, b) => b[1] - a[1],
@@ -93,6 +101,79 @@ export function AssessmentFindings({ data, version, incident, onChanged }: Props
           </p>
         )}
       </section>
+      {disclosure && (
+        <section className="assessment-subsection" aria-labelledby="disclosure-heading">
+          <h3 id="disclosure-heading">Data disclosure assessment</h3>
+          {disclosure.label === 'experimental' ? (
+            <>
+              <p>
+                <strong>Experimental — analyst review required</strong>
+              </p>
+              <p>
+                Historical VCDB model; not validated on genuine employee reports. Neither
+                label establishes a confirmed breach or its absence.
+              </p>
+              <dl className="assessment-signals assessment-metadata">
+                <div>
+                  <dt>Model</dt>
+                  <dd>
+                    ModernBERT-large +{' '}
+                    {disclosure.format === 'cyberguard-research-deep-plus-v1'
+                      ? 'Regularized Deep+'
+                      : disclosure.rank === 16
+                        ? 'LoRA rank 16'
+                        : 'Frozen MLP'}{' '}
+                    · seed {disclosure.seed}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Predicted historical class</dt>
+                  <dd>{disclosure.experimental_label}</dd>
+                </div>
+                <div>
+                  <dt>Yes model score (not a probability of a breach)</dt>
+                  <dd>
+                    {disclosureScore(
+                      disclosure.yes_score,
+                      disclosure.historical_validation_threshold,
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Historical classification threshold</dt>
+                  <dd>{disclosure.historical_validation_threshold}</dd>
+                </div>
+                <div>
+                  <dt>Risk / priority</dt>
+                  <dd>Not assigned — no validated risk thresholds</dd>
+                </div>
+              </dl>
+              <p>
+                For analyst review: preserve relevant evidence and establish the scope and
+                timeline. No automated response is authorized by this prediction.
+              </p>
+              <details>
+                <summary>Model provenance</summary>
+                <p className="text-preserved">Encoder revision: {disclosure.revision}</p>
+                <p style={{ overflowWrap: 'anywhere' }}>
+                  Weights SHA-256: {disclosure.weights_sha256}
+                </p>
+              </details>
+            </>
+          ) : (
+            <p>
+              Not scored:{' '}
+              {{
+                attention: 'screening did not establish a security concern',
+                outside_scope: 'outside disclosure screening scope',
+                insufficient_information: 'insufficient information',
+                model_unavailable: 'model unavailable',
+              }[disclosure.reason] ?? 'unavailable'}
+              . Analyst review remains required.
+            </p>
+          )}
+        </section>
+      )}
       <section
         className="assessment-subsection"
         aria-labelledby="category-scores-heading"
