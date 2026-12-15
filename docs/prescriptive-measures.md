@@ -7,6 +7,14 @@ It defines which preventive measures CyberGuard recommends after the disclosure
 prediction, the rules that select them, and why. The rules are deterministic:
 the same inputs always give the same recommendations and explanations.
 
+**Version 1.1 (December 2026).** The demonstration classifier is now
+ModernBERT-large with the Regularized Deep+ head. Its output is a historical
+class (`Yes` or `Potentially`) and a score compared with a validation threshold;
+the score is **not a calibrated probability** of disclosure. Section
+[Risk level in the ModernBERT demo](#risk-level-in-the-modernbert-demo) defines
+how the rules use this output. These demo rules must be agreed with the AI
+expert before they are enabled in the worker.
+
 ## Principles
 
 - **Advice, not action.** Recommendations are stored next to the assessment.
@@ -14,7 +22,7 @@ the same inputs always give the same recommendations and explanations.
   actions. The analyst decides what is done.
 - **Two stages.** Stage 1 runs right after the prediction, before the analyst
   confirms the threat, because containment should start as early as possible
-  (NIST SP 800-61) and the GDPR 72-hour deadline does not wait for the end of the
+  (NIST SP 800-61 Rev. 3) and the GDPR 72-hour deadline does not wait for the end of the
   investigation. Stage 2 runs after the analyst records whether the disclosure
   was confirmed.
 - **Proportionality.** The higher the risk, the more cost and disruption we
@@ -29,17 +37,59 @@ are asked of the employee.
 
 | Input | Source | Values |
 | --- | --- | --- |
-| Disclosure score `s` | disclosure model | probability of `Yes` (likely disclosure), 0–1 |
-| Disclosure label | disclosure model | `likely` (`s ≥ t`), `possible` (`s < t`), or `not_scored` with a reason |
+| Disclosure score `s` | ModernBERT classifier | score of class `Yes`, 0–1; used only for comparison with `t`, not as a probability |
+| Disclosure class | ModernBERT classifier | `Yes` (`s ≥ t`), `Potentially` (`s < t`), or `not_scored` with a reason |
 | Potential impact | Kev | 0–3, or missing |
 | Suggested category | Kev | one of the 8 categories, or none |
 | Signals | Kev | `clicked_link`, `credentials_entered`, `files_encrypted`, `unauthorized_access` |
 | Disclosure outcome (stage 2 only) | analyst | `confirmed`, `not_confirmed`, `unclear` |
 | Personal data involved (stage 2 only) | analyst | yes / no / unknown |
 
-`t` is the decision threshold chosen by the AI expert on validation data.
-`t_high` is a second threshold for very likely disclosures (default 0.90, to be
-replaced by the validated value).
+`t` is the classification threshold chosen by the AI expert on validation data
+(ModernBERT demo: **t = 0.70**, the value that maximises validation F1*).
+A second, higher threshold `h` for "very likely" disclosures is **not defined**
+for ModernBERT: no validated evidence supports it, so the demo rules do not use
+one.
+
+## Risk level in the ModernBERT demo
+
+`Potentially` in VCDB means a possible but unconfirmed disclosure; it is not a
+false alarm. Both classes therefore mean "possible data disclosure", and the
+class only tells how strongly the description resembles confirmed cases.
+
+| Model output | Risk level | Rationale |
+| --- | --- | --- |
+| `not_scored` (any reason below) | **R0** — not assigned | no model evidence; R0 means "unknown", not "no risk" |
+| class `Potentially` (`s < 0.70`) | **R1** moderate | possible disclosure: investigate first, cheap measures only |
+| class `Yes` (`s ≥ 0.70`) | **R2** high | resembles confirmed disclosures: contain the same day, inform the manager |
+| class `Yes` or `Potentially` + Kev signal `files_encrypted` or `unauthorized_access` | one level higher (maximum R3) | direct evidence of attacker access, independent of the text classifier |
+
+**Why no R3 from the score alone.** The score is not calibrated, and on the
+historical test the precision for the rare class is only about 15 %. A
+"very likely" level would claim a certainty the model has not shown. R3 is
+reached only when the model and an independent Kev signal agree.
+
+**Why the class is still useful.** The threshold was chosen on validation data,
+not on the test, so the split into `Yes` and `Potentially` is the one decision
+the model was tuned for. Using only this split, and not the raw score, keeps the
+rules within what the model has been evaluated on.
+
+### When the model cannot classify
+
+Every case below gives `not_scored` with the reason stored in the assessment.
+There is no silent fallback to another model.
+
+| Case | Reason stored | What the analyst sees |
+| --- | --- | --- |
+| Kev marks the report as not relevant | `not_relevant` | normal triage only |
+| Kev finds no possible data disclosure | `out_of_scope` | normal triage only |
+| Model service unavailable or timed out | `model_unavailable` | general guidance M06, M07 and the category playbook |
+| Wrong model format, variant or seed, or artifact check failed | `model_mismatch` | general guidance M06, M07 and the category playbook |
+| Score missing, outside 0–1 or not a number | `invalid_output` | general guidance M06, M07 and the category playbook |
+| Text empty or too short after screening | `insufficient_text` | normal triage; the analyst may ask the employee for details |
+
+General guidance is shown as text, not as scored measures. It never sets a
+priority. The analyst's own triage continues unchanged.
 
 ## Decision factors
 
@@ -57,8 +107,17 @@ response time and the highest cost that is recommended.
 
 ## Measure catalog
 
-Four types of measures, following NIST SP 800-61: contain the exposure,
-investigate it, notify and escalate, prevent recurrence.
+Four types of measures: contain the exposure, investigate it, notify and
+escalate, prevent recurrence. They follow the incident response functions of
+NIST SP 800-61 Rev. 3, which organises incident response by the NIST
+Cybersecurity Framework (CSF) 2.0:
+
+| Type | CSF 2.0 category | Measures |
+| --- | --- | --- |
+| Containment | RS.MI Incident Mitigation | M01–M05 |
+| Investigation | RS.AN Incident Analysis | M06, M07 |
+| Notification and escalation | RS.CO Incident Response Reporting and Communication; RS.MA Incident Management | M08–M12 |
+| Prevention | ID.IM Improvement; PR.AA, PR.AT, PR.DS, PR.PS (Protect) | M13–M18 |
 
 Cost scale: **Low** = minutes of one person's work, no business disruption;
 **Medium** = hours of work, or a user or system is temporarily unavailable;
@@ -76,8 +135,8 @@ estimates on a relative scale, not values from the dataset.
 | M07 | Determine scope: what data, how much, who received it, personal data or not; record when the suspicion arose | Investigation | 1 | Low | hours | wrong or late decisions about notification |
 | M08 | Notify the admin / security manager | Notification | 1 | Low | minutes | a serious case stays with one analyst |
 | M09 | Engage the external security provider (forensics) | Escalation | 1 | High | hours | internal team cannot contain or investigate in time |
-| M10 | Notify the supervisory authority within 72 h (GDPR Art. 33); information may be supplied in phases | Notification | 2 | Low | hours | legal penalty, loss of trust |
-| M11 | Inform affected people when the risk to them is high (GDPR Art. 34) | Notification | 2 | Medium | hours–days | affected people cannot protect themselves |
+| M10 | Assess the duty to notify the supervisory authority and, if required, notify it within 72 h of becoming aware (GDPR Art. 33); information may be supplied in phases | Notification | 2 | Low | hours | legal penalty, loss of trust |
+| M11 | Assess whether the breach is likely to result in a high risk to people and, if so, inform them without undue delay (GDPR Art. 34) | Notification | 2 | Medium | hours–days | affected people cannot protect themselves |
 | M12 | Inform company management | Notification | 2 | Low | hours | business decisions made without knowing the incident |
 | M13 | Root-cause analysis and lessons learned | Prevention | 2 | Medium | days | the same weakness is exploited again |
 | M14 | Targeted security awareness training for the affected team | Prevention | 2 | Medium | days–weeks | repeated human error or phishing success |
@@ -90,16 +149,10 @@ estimates on a relative scale, not values from the dataset.
 
 ### Step 1. Risk level
 
-| Condition | Risk level |
-| --- | --- |
-| `not_scored` | **R0** — no module recommendations; normal triage and the category playbook apply |
-| label `possible` (`s < t`) | **R1** moderate |
-| label `likely`, `t ≤ s < t_high` | **R2** high |
-| label `likely`, `s ≥ t_high` | **R3** very high |
-
-**Signal escalation:** if Kev reports `files_encrypted` or `unauthorized_access`,
-raise the level by one (maximum R3). Rationale: these are direct evidence of
-attacker access, stronger than the text similarity the model scores.
+Use the table in [Risk level in the ModernBERT demo](#risk-level-in-the-modernbert-demo).
+If a future model has a validated and calibrated high threshold `h`, the level
+`R3` may also be given for `s ≥ h`; until then it comes only from the signal
+escalation.
 
 ### Step 2. Priority
 
@@ -153,10 +206,10 @@ add the follow-up measures.
 
 | Outcome | Measures | Rationale |
 | --- | --- | --- |
-| **Confirmed**, personal data involved | M10; M11 if impact ≥ 2; M12; M13; prevention by category | legal duty under GDPR; people at high risk must be told; management must know |
+| **Confirmed**, personal data involved | M10; M11 if impact ≥ 2; M12; M13; prevention by category | GDPR Art. 33 requires notification unless the breach is unlikely to result in a risk to people; Art. 34 requires informing people when the risk to them is high. Impact ≥ 2 is only the trigger to assess Art. 34, not the legal test |
 | **Confirmed**, no personal data | M12 if priority P1–P2; M13; prevention by category | no GDPR duty, but the weakness must be fixed |
 | **Not confirmed** | M13 (short version); prevention by category only if a real weakness was found | no leak, but the report still showed a gap |
-| **Unclear** and personal data possibly involved | M10 with the information available, completed later; M13 | GDPR allows notification in phases; waiting past 72 h is worse than an incomplete first notice |
+| **Unclear** and personal data possibly involved | M10 with the information available, completed later; M13 | Art. 33(4) allows information in phases; a notification after 72 h must state the reasons for the delay |
 
 **Prevention by category** (the confirmed category, or Kev's suggestion if not
 yet confirmed and the assessment was not rejected; otherwise `other`):
@@ -179,16 +232,33 @@ when to schedule them.
 
 | # | Report (short) | Model and Kev output | Risk → priority | Stage 1 recommendations |
 | --- | --- | --- | --- | --- |
-| 1 | Employee entered a password on a fake bank page | `likely`, s = 0.93; phishing; `credentials_entered`; impact 2 | R3 → P1 | M06, M07, M01, M05, M08 |
-| 2 | Spreadsheet with customer data sent to the wrong address | `likely`, s = 0.71; data_exposure; impact 1 | R2 → P2 | M06, M07, M02, M08 |
-| 3 | Laptop left on the train, unsure if encrypted | `possible`, s = 0.42; lost_device; impact missing → 2 | R1 → P3 | M06, M07, M04 |
-| 4 | Files have a `.locked` extension, ransom note | `likely`, s = 0.88; malware; `files_encrypted`; impact 3 | R2 + signal = R3 → P1 | M06, M07, M03, M08, M09 |
-| 5 | Website is slow | `not_scored` (outside disclosure scope) | R0 | none; normal triage |
+| 1 | Employee entered a password on a fake bank page | `Yes`, s = 0.89; phishing; `credentials_entered`; impact 2 | R2 → P2 | M06, M07, M01, M05, M08 |
+| 2 | Spreadsheet with customer data sent to the wrong address | `Yes`, s = 0.74; data_exposure; impact 1 | R2 → P2 | M06, M07, M02, M08 |
+| 3 | Laptop left on the train, unsure if encrypted | `Potentially`, s = 0.42; lost_device; impact missing → 2 | R1 → P3 | M06, M07, M04 |
+| 4 | Files have a `.locked` extension, ransom note | `Yes`, s = 0.88; malware; `files_encrypted`; impact 3 | R2 + signal = R3 → P1 | M06, M07, M03, M08, M09 |
+| 5 | Website is slow | `not_scored` (`out_of_scope`) | R0 | none; normal triage |
+| 6 | Customer data possibly leaked, model service down | `not_scored` (`model_unavailable`) | R0 | general guidance M06, M07 only |
+
+Scores are illustrative; only the class and the signals change the result.
 
 Example 1, stage 2: the analyst confirms that customer login data was exposed →
 M10, M11, M12, M13, M14, M15.
 
 These examples also serve as the expected results for the rule tests.
+
+## Justification of the expert rules
+
+| Question | Answer |
+| --- | --- |
+| Why rules and not the model? | The model only classifies text. Which action is proportionate is a domain decision; fixed rules make it repeatable, testable and explainable. |
+| Why these thresholds? | `t = 0.70` comes from validation (maximum F1*), not from the test. No higher threshold is used, because the score is not calibrated. |
+| Why the risk levels? | Both VCDB classes mean a possible disclosure, so neither gives "no risk". `Yes` raises the level by one; only independent evidence of access (Kev signal) can raise it to R3. |
+| Why impact 2 when it is missing? | Unknown is not low: lowering the priority because information is missing would delay containment. |
+| Why these response times? | They follow the severity guidance in the domain specification and leave room inside the GDPR 72-hour window for scope assessment and a decision. They are guidance, not an SLA. |
+| Why the cost ceilings? | Proportionality: cheap measures (minutes, no disruption) are always allowed; measures that stop a user or system need P1–P2; external forensics need P1 with active compromise or the highest impact. |
+| Why two stages? | Containment cannot wait for confirmation (CSF RS.MI), but legal notification and long-term prevention depend on the confirmed outcome (RS.CO, ID.IM). |
+| How is GDPR interpreted? | Art. 33: notify the supervisory authority without undue delay and, where feasible, within 72 hours of becoming aware, unless the breach is unlikely to result in a risk; information may follow in phases. Art. 34: inform the people concerned when the risk to them is likely to be high. The system only reminds; a responsible person decides and sends. |
+| What if the model fails? | `not_scored` with a stored reason, R0, no priority, general guidance only (see the table above). |
 
 ## Explaining the selected measures
 
@@ -228,7 +298,10 @@ a new entry with `"stage": 2`; stage 1 is kept unchanged for the audit trail.
 
 - Costs and time values are qualitative expert estimates. A real company would
   calibrate them with its own figures.
-- The thresholds `t` and `t_high` depend on the validated model and must be
-  updated when it changes.
+- The threshold `t` depends on the validated model and must be updated when
+  the model changes. The ModernBERT score is not a calibrated probability and
+  was trained on retrospective VCDB descriptions, not on employee reports.
+- The demo risk rules are for demonstration only (`production_eligible=false`).
+  Production use needs genuine intake/outcome pairs and calibrated thresholds.
 - GDPR duties depend on the facts and on legal review; the rules only remind the
   analyst of the deadline and never send a notification.
