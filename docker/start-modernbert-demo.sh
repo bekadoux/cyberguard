@@ -21,7 +21,9 @@ state="$root/.local/full-stack"
 mapfile -t settings < "$state/settings"
 [[ ${settings[0]:-} == 127.0.0.1 && ${settings[3]:-} == true ]] || fail 'Only a loopback synthetic-demo stack is supported.'
 export LOCAL_BIND_IP="${settings[0]}" LOCAL_WEB_PORT="${settings[1]}" DEMO_INCIDENTS_ENABLED="${settings[3]}"
-export DOCKER_SECRET_GID=$(id -g) LOCAL_OPERATOR_UID=$(id -u)
+DOCKER_SECRET_GID=$(id -g)
+LOCAL_OPERATOR_UID=$(id -u)
+export DOCKER_SECRET_GID LOCAL_OPERATOR_UID
 export DOCKER_SECRETS_DIR="$state/secrets" LOCAL_MODEL_DIR="$root/.local/full-stack-models"
 digest=$(printf '%s' "$root" | sha256sum)
 project="cyberguard-full-${digest:0:16}"
@@ -41,7 +43,9 @@ worker=$("${base[@]}" ps -q ai-worker)
 [[ -n $worker ]] || fail 'Demo worker is not running. Finish local-setup first.'
 [[ $(docker inspect "$worker" --format '{{.State.Health.Status}}') == healthy ]] || fail 'Demo worker is not healthy yet.'
 bridge=$(docker network inspect "${project}_edge" --format '{{(index .IPAM.Config 0).Gateway}}')
-[[ -n $bridge ]] && ip -4 addr show | grep -F " $bridge/" >/dev/null || fail 'Cannot find the demo bridge address on this host.'
+if [[ -z $bridge ]] || ! ip -4 addr show | grep -F " $bridge/" >/dev/null; then
+    fail 'Cannot find the demo bridge address on this host.'
+fi
 python="$HOME/.venvs/cyberguard-disclosure-modernbert/bin/python"
 [[ -x $python ]] || fail 'Research Python environment is missing.'
 export PYTHONPATH="$root/backend/python" HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1
@@ -62,6 +66,10 @@ export AI_DISCLOSURE_RESEARCH_TOKEN_FILE="$token" AI_DISCLOSURE_RESEARCH_TOKEN_H
 export AI_DISCLOSURE_RESEARCH_URL="http://$bridge:18091" AI_DISCLOSURE_RESEARCH_VARIANT="$variant" AI_DISCLOSURE_RESEARCH_SEED="$seed"
 compose=("${base[@]}" -f compose.disclosure-modernbert.yaml)
 "${compose[@]}" config --quiet
+# local-setup.sh reuses image tags across branch changes. Refresh both images
+# before activating the worker; Docker reuses unchanged build layers.
+docker build --tag "$LOCAL_AI_IMAGE" --file backend/python/Dockerfile .
+docker build --tag "$DOCKER_WEB_IMAGE" --file frontend/Dockerfile .
 printf 'Starting %s seed %s for %s at %s (device=%s)\n' "$variant" "$seed" "$project" "$AI_DISCLOSURE_RESEARCH_URL" "$AI_DISCLOSURE_RESEARCH_DEVICE"
 # Do not expose to LAN, Caddy, or the public interface.
 "$python" -m uvicorn cyberguard_ai.disclosure.research_service:app --host "$bridge" --port 18091 --workers 1 --no-access-log &
@@ -71,7 +79,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 ready=false
-for i in $(seq 1 150); do
+for ((attempt = 0; attempt < 150; attempt++)); do
     kill -0 "$pid" || fail 'Inference process exited.'
     if curl --noproxy '*' -fsS --max-time 2 "$AI_DISCLOSURE_RESEARCH_URL/readyz" >/dev/null 2>&1; then ready=true; break; fi
     sleep 2
@@ -80,7 +88,7 @@ done
 curl --noproxy '*' -fsS --max-time 5 "$AI_DISCLOSURE_RESEARCH_URL/readyz"; printf '\n'
 # Test reachability before replacing the worker. No authorization token is sent here.
 "${base[@]}" exec -T ai-worker python -c 'import sys,httpx; r=httpx.get(sys.argv[1]+"/readyz",timeout=5,trust_env=False); r.raise_for_status(); assert r.json()["ready"] is True; print("Worker bridge reachability: PASS")' "$AI_DISCLOSURE_RESEARCH_URL"
-# Only this checkout's worker is recreated; the installer already built updated images.
+"${compose[@]}" up -d --no-deps --no-build --pull never --wait --wait-timeout 150 ai-api web
 "${compose[@]}" up -d --no-deps --no-build --pull never --force-recreate --wait --wait-timeout 150 ai-worker
 "${compose[@]}" exec -T ai-worker python - <<'PY'
 import asyncio, httpx

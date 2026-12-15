@@ -29,6 +29,12 @@ requires genuine-intake provenance and a validated high threshold. Historical
 results are immutable: test using a **new synthetic report**, not a previously
 completed incident.
 
+Leave `AI_DISCLOSURE_RESEARCH_URL` unset to disable research calls in legacy
+mode. Setting it enables shadow requests with the original description. Both
+shadow and active requests require enabled disclosure in models mode, a dedicated
+token and a loopback or RFC1918 IPv4 HTTP origin with an explicit port. Both
+are disabled for TLS-required deployments.
+
 ## Local synthetic-data deployment
 
 Prerequisites: the 11 exported artifacts, pinned cached ModernBERT-large encoder,
@@ -97,8 +103,8 @@ project's existing image tags and exported secret paths; full setup uses
 ```bash
 docker compose -p "$PROJECT" -f compose.yaml -f compose.dev.yaml \
     -f compose.ai.yaml -f compose.disclosure-modernbert.yaml config --quiet
-docker compose -p "$PROJECT" -f compose.yaml -f compose.dev.yaml \
-    -f compose.ai.yaml -f compose.disclosure-modernbert.yaml build ai-worker ai-api web
+docker build -t cyberguard-ai:local -f backend/python/Dockerfile .
+docker build -t "${DOCKER_WEB_IMAGE:-cyberguard-web:local}" -f frontend/Dockerfile .
 docker compose -p "$PROJECT" -f compose.yaml -f compose.dev.yaml \
     -f compose.ai.yaml -f compose.disclosure-modernbert.yaml up -d --no-deps ai-worker ai-api web
 ```

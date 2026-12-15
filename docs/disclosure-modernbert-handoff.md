@@ -57,7 +57,7 @@ Run from the repository root in an isolated Linux/WSL Python environment. Observ
 ```bash
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2
 python scripts/prepare-modernbert-disclosure.py
-python scripts/modernbert-disclosure-embeddings.py --mode encode --batch-size 1
+python scripts/modernbert-disclosure-embeddings.py --mode encode
 python scripts/modernbert-disclosure-mlp.py --threads 2
 python scripts/modernbert-disclosure-lora-smoke.py --rank 16 --tokens 512
 python scripts/modernbert-disclosure-prefix.py --sample-size 8
@@ -74,6 +74,13 @@ OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 python scripts/modernbert-disclosure-mlp-tun
 python scripts/modernbert-disclosure-evaluate.py
 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 python scripts/modernbert-disclosure-mlp-export.py
 ```
+
+Encoding defaults to batch size 1, as required by both training pipelines.
+Both exporters write new bundles under `data/disclosure/experiments/modernbert-v1/exports/`
+and refuse to overwrite existing directories. Evaluation reads the paired export
+from there. To choose another location, pass `--output-dir PATH` to the exporter
+and, for paired weights, `--export-dir PATH` to evaluation. The demo continues
+to use the checked-in bundles under `research-artifacts/`.
 
 The observed packed-cache build took about 39 minutes, full embedding extraction about 64 minutes, and each three-epoch paired run about 11 minutes (rank 0) or 21 minutes (rank 16), excluding startup. These are hardware-specific measurements. The two export directories contain 11 heads/adapter bundles (about 22 MiB in total), their manifests and SHA-256 hashes. The base encoder and tokenizer must be obtained at the pinned revision; no cache, raw narratives, per-row predictions or optimizer checkpoints should be committed. Check source/model licensing and team approval before distributing trained weights; this report is not a license determination.
 
@@ -110,7 +117,13 @@ bash docker/start-modernbert-demo.sh deep-plus 42 auto
 
 Device selection defaults to `auto`: CUDA FP16 if available, otherwise CPU FP32. Use the third argument `cpu` or `cuda` to override. Explicit CUDA fails if unavailable; auto does not silently retry CUDA OOM. CPU inference needs no new weights or training, but its latency and prediction parity with the historical GPU evaluation still require measurement. See the demo guide for details.
 
-The script locates the checkout's Compose project, binds the WSL service to its private bridge gateway, uses a dedicated token, checks bridge reachability, recreates only its AI worker with the overlay, and runs an authenticated inference smoke. Keep the terminal open. Sign in as a demo employee, submit a new synthetic disclosure incident, and open the completed AI Assessment as analyst. Initial demo passwords are local under `.local/full-stack/secrets/`; never commit them. For the alternate model, stop the host service with Ctrl+C and run `bash docker/start-modernbert-demo.sh lora 42`. Only one model service should be active on the demo port. The script does not reset the worker to legacy mode on exit; use the original Compose configuration to recreate the worker for rollback, as described in the demo guide. Use synthetic data only. Do not expose the HTTP model service publicly or to the LAN.
+The script locates the checkout's Compose project and rebuilds its AI and web
+images using Docker's layer cache, including on an existing installation. It binds
+the host service to the private bridge gateway, uses a dedicated token, checks
+bridge reachability, updates the API and web containers if needed, recreates the
+worker with the overlay, and runs an authenticated inference smoke.
+
+Keep the terminal open. Sign in as a demo employee, submit a new synthetic disclosure incident, and open the completed AI Assessment as analyst. Initial demo passwords are local under `.local/full-stack/secrets/`; never commit them. For the alternate model, stop the host service with Ctrl+C and run `bash docker/start-modernbert-demo.sh lora 42`. Only one model service should be active on the demo port. The script does not reset the worker to legacy mode on exit; use the original Compose configuration to recreate the worker for rollback, as described in the demo guide. Use synthetic data only. Do not expose the HTTP model service publicly or to the LAN.
 
 ## Verification on the developer workstation, 15 December 2026
 
