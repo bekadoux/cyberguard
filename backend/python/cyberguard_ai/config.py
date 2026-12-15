@@ -1,5 +1,5 @@
-import os
 import ipaddress
+import os
 import ssl
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -95,27 +95,28 @@ class Settings:
             raise ValueError('Invalid timeout')
         if not all(0 < x <= 1 for x in (result.disclosure_gate_threshold, result.disclosure_signal_threshold)):
             raise ValueError("Invalid disclosure gate/signal threshold")
-        if result.disclosure_research_url:
-            origin = urlsplit(result.disclosure_research_url)
-            if (origin.scheme not in ('http', 'https') or not origin.hostname
-                    or origin.username is not None or origin.password is not None
-                    or origin.path or origin.query or origin.fragment):
-                raise ValueError('AI_DISCLOSURE_RESEARCH_URL must be an internal HTTP(S) origin')
         if result.disclosure_backend not in ('legacy', 'modernbert'):
             raise ValueError('Invalid AI_DISCLOSURE_BACKEND')
         if result.disclosure_research_variant not in ('deep-plus', 'lora'):
             raise ValueError('Invalid AI_DISCLOSURE_RESEARCH_VARIANT')
         if result.disclosure_research_seed not in range(42, 47 if result.disclosure_research_variant == 'deep-plus' else 45):
             raise ValueError('Invalid AI_DISCLOSURE_RESEARCH_SEED')
-        if result.disclosure_backend == 'modernbert':
-            if (not result.disclosure_enabled or result.mode != 'models' or result.require_tls
-                    or not local_research_url(result.disclosure_research_url) or not valid_research_token(result.disclosure_research_token)):
-                raise ValueError('ModernBERT requires explicit local demo mode, URL and research token')
-        if result.require_tls and result.disclosure_research_url:
-            raise ValueError('Research service is not enabled for TLS-required deployment')
+        if result.disclosure_backend == 'modernbert' or result.disclosure_research_url:
+            result.validate_research()
         if result.require_tls:
             result.validate_tls()
         return result
+
+    def validate_research(self) -> None:
+        """Both shadow and active inference send the original description."""
+        if (
+            not self.disclosure_enabled
+            or self.mode != 'models'
+            or self.require_tls
+            or not local_research_url(self.disclosure_research_url)
+            or not valid_research_token(self.disclosure_research_token)
+        ):
+            raise ValueError('Research requires local demo mode, URL and research token')
 
     def validate_tls(self) -> None:
         """Reject insecure cross-host settings without disclosing connection strings."""
@@ -134,7 +135,7 @@ class Settings:
             raise ValueError('AI_GO_URL must be an HTTPS origin')
         try:
             connection = conninfo_to_dict(self.database_url)
-        except Exception:
+        except Exception:  # noqa: BLE001 - Never expose connection strings in parser errors.
             raise ValueError('Invalid AI_DATABASE_URL') from None
         root_cert = connection.get('sslrootcert')
         if connection.get('sslmode') != 'verify-full' or not isinstance(root_cert, str):
@@ -169,10 +170,11 @@ def local_research_url(value: str) -> bool:
     try:
         origin = urlsplit(value)
         ip = ipaddress.IPv4Address(origin.hostname or '')
-        return (origin.scheme == 'http' and origin.port is not None
-                and origin.username is None and origin.password is None
-                and not (origin.path or origin.query or origin.fragment)
-                and any(ip in ipaddress.IPv4Network(net) for net in
-                        ('127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')))
+        if not origin.port or value != f'http://{ip}:{origin.port}':
+            return False
+        return any(
+            ip in ipaddress.IPv4Network(net)
+            for net in ('127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')
+        )
     except ValueError:
         return False
