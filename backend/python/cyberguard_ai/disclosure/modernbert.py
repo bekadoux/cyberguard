@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -140,18 +141,29 @@ class ResearchWeights:
         return logits.softmax(dim=1)[:,1]
 
 
+def select_runtime(requested: str = 'auto') -> tuple[torch.device, torch.dtype]:
+    """Auto chooses visible CUDA, otherwise CPU; explicit CUDA fails closed."""
+    require(requested in ('auto', 'cpu', 'cuda'), 'Device must be auto, cpu or cuda')
+    if requested == 'cpu':
+        return torch.device('cpu'), torch.float32
+    if torch.cuda.is_available():
+        return torch.device('cuda'), torch.float16
+    require(requested != 'cuda', 'CUDA requested but unavailable')
+    return torch.device('cpu'), torch.float32
+
+
 class ResearchModernBERT:
-    """Full encoder, CUDA FP16, no prefix cache, one model per instance."""
-    def __init__(self, artifact: str | Path):
+    """Full encoder, CUDA FP16 or CPU FP32, no prefix cache."""
+    def __init__(self, artifact: str | Path, device: str = 'auto'):
         import transformers
         from transformers import AutoModel, AutoTokenizer
         require(transformers.__version__==TRANSFORMERS_VERSION,'Transformers version mismatch')
-        require(torch.cuda.is_available(),'CUDA required for the verified research precision')
+        self.device, self.dtype = select_runtime(device)
         self.weights=ResearchWeights.load(artifact)
         self.tokenizer=AutoTokenizer.from_pretrained(MODEL,revision=REVISION,local_files_only=True,trust_remote_code=False)
         require(self.tokenizer.padding_side=='right','Expected right padding')
         self.model=AutoModel.from_pretrained(MODEL,revision=REVISION,local_files_only=True,trust_remote_code=False,
-            dtype=torch.float16,attn_implementation='sdpa',reference_compile=False,low_cpu_mem_usage=True,use_safetensors=True).requires_grad_(False).to('cuda').eval()
+            dtype=self.dtype,attn_implementation='sdpa',reference_compile=False,low_cpu_mem_usage=True,use_safetensors=True).requires_grad_(False).to(self.device).eval()
         require(self.model.config.hidden_size==WIDTH and len(self.model.layers)==28,'Unexpected encoder architecture')
         if self.weights.rank:
             with torch.no_grad():
@@ -164,13 +176,13 @@ class ResearchModernBERT:
         self.model.eval()
         # Deep+ was trained/evaluated on a CPU head; keep that arithmetic.
         if self.weights.fmt==Q_FORMAT:
-            self.weights.head.to('cuda'); self.weights.mean=self.weights.mean.to('cuda'); self.weights.scale=self.weights.scale.to('cuda')
+            self.weights.head.to(self.device); self.weights.mean=self.weights.mean.to(self.device); self.weights.scale=self.weights.scale.to(self.device)
 
     @torch.inference_mode()
     def predict(self,text: str) -> dict:
         require(isinstance(text,str) and 0<len(text.strip()) and len(text)<=MAX_TEXT,'Empty or oversized input')
         # Raw demo text, not a validated genuine-intake preprocessing policy.
-        b=self.tokenizer(text,return_tensors='pt',truncation=True,max_length=MAX_LENGTH,padding=True,pad_to_multiple_of=8).to('cuda')
+        b=self.tokenizer(text,return_tensors='pt',truncation=True,max_length=MAX_LENGTH,padding=True,pad_to_multiple_of=8).to(self.device)
         h=self.model(**b).last_hidden_state
         mask=b['attention_mask'].unsqueeze(-1).float()
         pooled=(h.float()*mask).sum(1)/mask.sum(1).clamp_min(1)
@@ -183,6 +195,7 @@ class ResearchModernBERT:
             'weights_sha256':self.weights.weights_sha256,
             'yes_score':score,'historical_validation_threshold':self.weights.threshold,
             'experimental_label':'Yes' if score>=self.weights.threshold else 'Potentially',
+            'runtime_device':self.device.type,'runtime_dtype':str(self.dtype).removeprefix('torch.'),
             'warning':'Historical VCDB research score; not calibrated for genuine intake, not a verified outcome or risk decision.'}
 
 
@@ -222,6 +235,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     g=p.add_mutually_exclusive_group(required=True)
     g.add_argument('--self-test',action='store_true'); g.add_argument('--verify-artifacts',type=Path); g.add_argument('--artifact',type=Path)
+    p.add_argument('--device', choices=('auto','cpu','cuda'), default=os.environ.get('AI_DISCLOSURE_RESEARCH_DEVICE','auto'))
     p.add_argument('--text'); a=p.parse_args(); torch.set_num_threads(2)
     if a.self_test:
         self_test()
@@ -233,7 +247,7 @@ def main():
         print('11/11 artifact metadata and tensors: PASS')
     else:
         require(a.text is not None,'--text required with --artifact')
-        print(json.dumps(ResearchModernBERT(a.artifact).predict(a.text),indent=2,allow_nan=False))
+        print(json.dumps(ResearchModernBERT(a.artifact, device=a.device).predict(a.text),indent=2,allow_nan=False))
 
 
 if __name__=='__main__':

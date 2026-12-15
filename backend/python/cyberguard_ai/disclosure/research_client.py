@@ -58,7 +58,8 @@ async def active_predict(text: str, cfg: Settings, http: httpx.AsyncClient) -> E
         response = await http.post(
             cfg.disclosure_research_url + '/predict', json={'text': text},
             headers={'Authorization': 'Bearer ' + cfg.disclosure_research_token},
-            timeout=min(cfg.request_timeout, 20.0), follow_redirects=False,
+            # CPU inference may take longer; retain the configured request bound.
+            timeout=cfg.request_timeout, follow_redirects=False,
         )
         response.raise_for_status()
         value = response.json()

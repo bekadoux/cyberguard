@@ -25,7 +25,10 @@ def load_model():
     import torch
     from .modernbert import ResearchModernBERT
     torch.set_num_threads(2)
-    return ResearchModernBERT(os.environ['AI_DISCLOSURE_RESEARCH_ARTIFACT'])
+    model = ResearchModernBERT(os.environ['AI_DISCLOSURE_RESEARCH_ARTIFACT'],
+                             device=os.environ.get('AI_DISCLOSURE_RESEARCH_DEVICE', 'auto'))
+    log.info('Disclosure research runtime: device=%s dtype=%s', model.device, model.dtype)
+    return model
 
 
 def create_app(loader=load_model, token=None):
@@ -52,7 +55,11 @@ def create_app(loader=load_model, token=None):
     def ready():
         if getattr(app.state, 'model', None) is None:
             raise HTTPException(503, 'Research model unavailable')
-        return {'ready': True, 'research_only': True}
+        model = app.state.model
+        result = {'ready': True, 'research_only': True}
+        if hasattr(model, 'device') and hasattr(model, 'dtype'):
+            result.update(runtime_device=model.device.type, runtime_dtype=str(model.dtype).removeprefix('torch.'))
+        return result
 
     @app.post('/predict')
     def predict(body: PredictionRequest, request: Request):
@@ -64,7 +71,7 @@ def create_app(loader=load_model, token=None):
             raise HTTPException(422, 'Invalid research input')
         if getattr(app.state, 'model', None) is None:
             raise HTTPException(503, 'Research model unavailable')
-        # Only one GPU inference at a time; no unbounded concurrent forwards.
+        # Only one model inference at a time; no unbounded concurrent forwards.
         if not lock.acquire(blocking=False):
             raise HTTPException(503, 'Research model busy')
         try:

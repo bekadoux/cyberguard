@@ -79,14 +79,16 @@ The observed packed-cache build took about 39 minutes, full embedding extraction
 
 ## Quick start for the team
 
-Prerequisites: Linux/WSL with CUDA accessible from the host, Docker Compose, a compatible Python 3.13 environment, and the exported heads/adapters at `research-artifacts/disclosure/modernbert-large/`. The pinned base encoder is downloaded separately, not stored in Git. The tested host environment was `~/.venvs/cyberguard-disclosure-modernbert`, with PyTorch 2.8.0+cu128, Transformers 4.57.6 and the normal backend requirements. For a new host, the following is a setup recipe; it was not independently replayed from a clean machine:
+Prerequisites: Linux/WSL with CPU or CUDA accessible from the host, Docker Compose, a compatible Python 3.13 environment, and the exported heads/adapters at `research-artifacts/disclosure/modernbert-large/`. The pinned base encoder is downloaded separately, not stored in Git. The tested host environment was `~/.venvs/cyberguard-disclosure-modernbert`, with PyTorch 2.8.0+cu128, Transformers 4.57.6 and the normal backend requirements. For a new host, the following is a setup recipe; it was not independently replayed from a clean machine:
 
 ```bash
 python3.13 -m venv "$HOME/.venvs/cyberguard-disclosure-modernbert"
 source "$HOME/.venvs/cyberguard-disclosure-modernbert/bin/activate"
-python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cu128
+# Choose one wheel index: CPU for servers without CUDA, cu128 for compatible CUDA hosts.
+python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+# GPU alternative: python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cu128
 python -m pip install -r backend/python/requirements.txt transformers==4.57.6 safetensors accelerate
-python -c 'import torch; assert torch.cuda.is_available(); print(torch.__version__, torch.cuda.get_device_name(0))'
+python -c 'import torch; print(torch.__version__, "CUDA" if torch.cuda.is_available() else "CPU")'
 python -c 'from huggingface_hub import snapshot_download; snapshot_download("answerdotai/ModernBERT-large", revision="45bb4654a4d5aaff24dd11d4781fa46d39bf8c13")'
 export PYTHONPATH="$PWD/backend/python" HF_HUB_OFFLINE=1
 python -m cyberguard_ai.disclosure.modernbert --verify-artifacts research-artifacts/disclosure/modernbert-large
@@ -103,8 +105,10 @@ bash docker/local-setup.sh up
 Choose loopback, an unused web port (18090 was used in the test), development accounts, synthetic demo incidents, and a suitable inference thread limit (2 in the test). Review licenses and authorize preparation of the pinned Kev/Qwen artifacts. Once the normal worker is healthy, run:
 
 ```bash
-bash docker/start-modernbert-demo.sh deep-plus 42
+bash docker/start-modernbert-demo.sh deep-plus 42 auto
 ```
+
+Device selection defaults to `auto`: CUDA FP16 if available, otherwise CPU FP32. Use the third argument `cpu` or `cuda` to override. Explicit CUDA fails if unavailable; auto does not silently retry CUDA OOM. CPU inference needs no new weights or training, but its latency and prediction parity with the historical GPU evaluation still require measurement. See the demo guide for details.
 
 The script locates the checkout's Compose project, binds the WSL service to its private bridge gateway, uses a dedicated token, checks bridge reachability, recreates only its AI worker with the overlay, and runs an authenticated inference smoke. Keep the terminal open. Sign in as a demo employee, submit a new synthetic disclosure incident, and open the completed AI Assessment as analyst. Initial demo passwords are local under `.local/full-stack/secrets/`; never commit them. For the alternate model, stop the host service with Ctrl+C and run `bash docker/start-modernbert-demo.sh lora 42`. Only one model service should be active on the demo port. The script does not reset the worker to legacy mode on exit; use the original Compose configuration to recreate the worker for rollback, as described in the demo guide. Use synthetic data only. Do not expose the HTTP model service publicly or to the LAN.
 

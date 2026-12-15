@@ -5,10 +5,15 @@ cd "$(git rev-parse --show-toplevel)"
 root=$(pwd -P)
 variant=${1:-deep-plus}
 seed=${2:-42}
+export AI_DISCLOSURE_RESEARCH_DEVICE="${3:-${AI_DISCLOSURE_RESEARCH_DEVICE:-auto}}"
+case "$AI_DISCLOSURE_RESEARCH_DEVICE" in
+    auto|cpu|cuda) ;;
+    *) echo "Device must be auto, cpu or cuda" >&2; exit 2 ;;
+esac
 case "$variant:$seed" in
     deep-plus:4[2-6]) artifact="mlp-deep-plus-v1/seed-$seed" ;;
     lora:4[2-4]) artifact="paired-quick-v1/rank-16-seed-$seed" ;;
-    *) echo 'Usage: bash docker/start-modernbert-demo.sh [deep-plus|lora] [seed]' >&2; exit 2 ;;
+    *) echo 'Usage: bash docker/start-modernbert-demo.sh [deep-plus|lora] [seed] [auto|cpu|cuda]' >&2; exit 2 ;;
 esac
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 state="$root/.local/full-stack"
@@ -57,7 +62,7 @@ export AI_DISCLOSURE_RESEARCH_TOKEN_FILE="$token" AI_DISCLOSURE_RESEARCH_TOKEN_H
 export AI_DISCLOSURE_RESEARCH_URL="http://$bridge:18091" AI_DISCLOSURE_RESEARCH_VARIANT="$variant" AI_DISCLOSURE_RESEARCH_SEED="$seed"
 compose=("${base[@]}" -f compose.disclosure-modernbert.yaml)
 "${compose[@]}" config --quiet
-printf 'Starting %s seed %s for %s at %s\n' "$variant" "$seed" "$project" "$AI_DISCLOSURE_RESEARCH_URL"
+printf 'Starting %s seed %s for %s at %s (device=%s)\n' "$variant" "$seed" "$project" "$AI_DISCLOSURE_RESEARCH_URL" "$AI_DISCLOSURE_RESEARCH_DEVICE"
 # Do not expose to LAN, Caddy, or the public interface.
 "$python" -m uvicorn cyberguard_ai.disclosure.research_service:app --host "$bridge" --port 18091 --workers 1 --no-access-log &
 pid=$!
@@ -66,12 +71,13 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 ready=false
-for i in $(seq 1 60); do
+for i in $(seq 1 150); do
     kill -0 "$pid" || fail 'Inference process exited.'
     if curl --noproxy '*' -fsS --max-time 2 "$AI_DISCLOSURE_RESEARCH_URL/readyz" >/dev/null 2>&1; then ready=true; break; fi
     sleep 2
 done
 [[ $ready == true ]] || fail 'Inference service not ready.'
+curl --noproxy '*' -fsS --max-time 5 "$AI_DISCLOSURE_RESEARCH_URL/readyz"; printf '\n'
 # Test reachability before replacing the worker. No authorization token is sent here.
 "${base[@]}" exec -T ai-worker python -c 'import sys,httpx; r=httpx.get(sys.argv[1]+"/readyz",timeout=5,trust_env=False); r.raise_for_status(); assert r.json()["ready"] is True; print("Worker bridge reachability: PASS")' "$AI_DISCLOSURE_RESEARCH_URL"
 # Only this checkout's worker is recreated; the installer already built updated images.

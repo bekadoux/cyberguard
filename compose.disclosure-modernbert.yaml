@@ -1,6 +1,6 @@
 # Local synthetic-data demo ONLY. Combine after compose.ai.yaml (and full if used).
 # Do not combine with compose.disclosure.yaml or deploy this to the production VM.
-# The CUDA model runs on the host's private Docker bridge address; see the runbook.
+# The CPU or CUDA model runs on the host's private Docker bridge address; see the runbook.
 services:
   ai-worker:
     environment:

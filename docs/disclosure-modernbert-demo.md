@@ -32,10 +32,10 @@ completed incident.
 ## Local synthetic-data deployment
 
 Prerequisites: the 11 exported artifacts, pinned cached ModernBERT-large encoder,
-research ML environment (CUDA, Transformers 4.57.6, PyTorch 2.8.0+cu128), the
+research ML environment (CPU or CUDA, Transformers 4.57.6, PyTorch 2.8.0), the
 normal local CyberGuard database/Go/Kev/Qwen stack, and a Docker bridge address
 reachable from its worker. CUDA inside Docker is not required: the inference
-service runs in WSL on the host. Do not bind it to a LAN/public address or expose
+service runs on the Linux/WSL host. Do not bind it to a LAN/public address or expose
 it via Caddy. Do not send real employee reports over this demo HTTP link.
 
 Use a disposable local stack, not production or a shared database. First start
@@ -68,6 +68,7 @@ commit it or reuse the Go worker token. Start the model in a separate terminal:
 ```bash
 source "$HOME/.venvs/cyberguard-disclosure-modernbert/bin/activate"
 export PYTHONPATH="$PWD/backend/python" HF_HUB_OFFLINE=1
+export AI_DISCLOSURE_RESEARCH_DEVICE=auto
 export AI_DISCLOSURE_RESEARCH_TOKEN_FILE="$TOKEN_FILE"
 export AI_DISCLOSURE_RESEARCH_ARTIFACT="$PWD/research-artifacts/disclosure/modernbert-large/mlp-deep-plus-v1/seed-42"
 python -m uvicorn cyberguard_ai.disclosure.research_service:app \
@@ -114,6 +115,31 @@ chosen by historical test metrics. Other exported seeds are available. Rollback:
 stop the host inference service and recreate the demo worker without the active
 overlay; existing assessment rows remain intact. Remove the local demo token
 only after the demo is stopped.
+
+## Device selection (CPU-only hosts)
+
+The host inference service selects CUDA FP16 when available, otherwise CPU
+FP32. Explicit `cpu` or `cuda` overrides automatic selection; an explicit
+CUDA request fails if CUDA is unavailable. Auto does not retry failed CUDA
+loads on CPU (e.g. GPU OOM); restart explicitly with `cpu` if appropriate.
+On a CPU-only host install PyTorch 2.8.0 using the CPU wheel index:
+
+```bash
+python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+```
+
+See the handoff guide for the remaining dependencies and pinned encoder download.
+After normal local setup, use `bash docker/start-modernbert-demo.sh deep-plus 42 auto`
+(or `lora 42 auto`); the third argument may also be `cpu` or `cuda`.
+The CLI also accepts `--device cpu`. `/readyz` and the service prediction
+include actual device and dtype; the worker's saved assessment schema is unchanged.
+Active inference uses the worker's configured `AI_REQUEST_TIMEOUT` (180 seconds
+by default); the shadow timeout remains unchanged. The startup script allows
+up to 150 readiness attempts. Measure resource use and latency on the target host.
+CPU FP32 can change scores or threshold decisions relative to CUDA FP16;
+training artifacts and historical thresholds are unchanged, and the original
+metrics have not been independently reproduced on CPU. This is still a local
+synthetic-only demo, not a production or TLS-required deployment.
 
 ## Acceptance checks
 
