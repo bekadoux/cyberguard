@@ -60,7 +60,11 @@ export type ExperimentalDisclosure = {
 
 type DisclosureFinding =
   | ExperimentalDisclosure
-  | { label: 'not_scored'; reason: 'attention' | 'outside_scope' | 'insufficient_information' | 'model_unavailable' };
+  | {
+      label: 'not_scored';
+      reason:
+        'attention' | 'outside_scope' | 'insufficient_information' | 'model_unavailable';
+    };
 
 export type Assessment = {
   job: {
@@ -190,30 +194,68 @@ function disclosureFinding(value: unknown): DisclosureFinding | undefined {
   if (value.label === 'not_scored') {
     if (
       !text(value.reason) ||
-      !['attention', 'outside_scope', 'insufficient_information', 'model_unavailable'].includes(value.reason)
-    ) return invalidResponse();
-    return { label: 'not_scored', reason: value.reason as Extract<DisclosureFinding, { label: 'not_scored' }>['reason'] };
+      ![
+        'attention',
+        'outside_scope',
+        'insufficient_information',
+        'model_unavailable',
+      ].includes(value.reason)
+    )
+      return invalidResponse();
+    return {
+      label: 'not_scored',
+      reason: value.reason as Extract<
+        DisclosureFinding,
+        { label: 'not_scored' }
+      >['reason'],
+    };
   }
   const score = value.yes_score;
   const threshold = value.historical_validation_threshold;
   if (
-    value.label !== 'experimental' || value.schema_version !== '1.0' || value.stage !== 1 ||
-    value.risk_level !== 'R0' || !Array.isArray(value.measures) || value.measures.length !== 0 ||
-    value.research_only !== true || value.production_eligible !== false || value.verified_intake_pairs !== 0 ||
+    value.label !== 'experimental' ||
+    value.schema_version !== '1.0' ||
+    value.stage !== 1 ||
+    value.risk_level !== 'R0' ||
+    !Array.isArray(value.measures) ||
+    value.measures.length !== 0 ||
+    value.research_only !== true ||
+    value.production_eligible !== false ||
+    value.verified_intake_pairs !== 0 ||
     value.model !== 'answerdotai/ModernBERT-large' ||
     value.revision !== '45bb4654a4d5aaff24dd11d4781fa46d39bf8c13' ||
-    !text(value.weights_sha256) || !/^[a-f0-9]{64}$/.test(value.weights_sha256) ||
-    !integer(value.seed) || value.seed < 42 || value.seed > 46 ||
-    !((value.format === 'cyberguard-research-deep-plus-v1' && value.rank === 0) ||
-      (value.format === 'cyberguard-research-qv-v1' && (value.rank === 0 || value.rank === 16) && value.seed <= 44)) ||
-    typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 1 ||
-    typeof threshold !== 'number' || !Number.isFinite(threshold) || threshold <= 0 || threshold >= 1 ||
+    !text(value.weights_sha256) ||
+    !/^[a-f0-9]{64}$/.test(value.weights_sha256) ||
+    !integer(value.seed) ||
+    value.seed < 42 ||
+    value.seed > 46 ||
+    !(
+      (value.format === 'cyberguard-research-deep-plus-v1' && value.rank === 0) ||
+      (value.format === 'cyberguard-research-qv-v1' &&
+        (value.rank === 0 || value.rank === 16) &&
+        value.seed <= 44)
+    ) ||
+    typeof score !== 'number' ||
+    !Number.isFinite(score) ||
+    score < 0 ||
+    score > 1 ||
+    typeof threshold !== 'number' ||
+    !Number.isFinite(threshold) ||
+    threshold <= 0 ||
+    threshold >= 1 ||
     value.experimental_label !== (score >= threshold ? 'Yes' : 'Potentially')
-  ) return invalidResponse();
+  )
+    return invalidResponse();
   return {
-    label: 'experimental', format: value.format, model: value.model,
-    revision: value.revision, weights_sha256: value.weights_sha256, seed: value.seed,
-    rank: value.rank, yes_score: score, historical_validation_threshold: threshold,
+    label: 'experimental',
+    format: value.format,
+    model: value.model,
+    revision: value.revision,
+    weights_sha256: value.weights_sha256,
+    seed: value.seed,
+    rank: value.rank,
+    yes_score: score,
+    historical_validation_threshold: threshold,
     experimental_label: score >= threshold ? 'Yes' : 'Potentially',
   };
 }
@@ -288,7 +330,10 @@ export function parseAssessment(data: unknown, incidentId: string): Assessment {
         schema_version: '1.0',
         is_fake: assessment.is_fake,
         disclaimer: assessment.disclaimer,
-        disclosure: row.source_kind === 'fake' ? undefined : disclosureFinding(assessment.disclosure),
+        disclosure:
+          row.source_kind === 'fake'
+            ? undefined
+            : disclosureFinding(assessment.disclosure),
         triage: {
           model: triage.model,
           suggested_category: triage.suggested_category as IncidentCategory | null,

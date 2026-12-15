@@ -128,7 +128,14 @@ components:
             weights_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
             yes_score: {type: number, minimum: 0, maximum: 1, description: Uncalibrated historical-class score}
             historical_validation_threshold: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 1}
-            experimental_label: {enum: [Yes, Potentially], description: Historical class; not a verified outcome}
+            experimental_label: {enum: ['Yes', 'Potentially'], description: Historical class; not a verified outcome}
+          oneOf:
+            - properties:
+                format: {const: cyberguard-research-deep-plus-v1}
+                rank: {const: 0}
+            - properties:
+                format: {const: cyberguard-research-qv-v1}
+                seed: {maximum: 44}
           description: Deep+ requires rank 0; Q/V requires seed 42–44. Label is determined by the saved threshold. No risk or priority is assigned.
         - required: [model_version, score, credentials_entered, priority, rules_version, cost_ceiling, response_target]
           properties:
